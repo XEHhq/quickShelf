@@ -36,6 +36,8 @@ OPTIONS:
     --add-shortcut <PATH>     Add an application .desktop file or executable
     --add-image <PATH>        Add an image to the shelf
     --clear-images            Clear all images from the shelf
+    --drag-out <PATH>         Drag a file or image out to another app (clipboard or ripdrag/dragon)
+    --settings                Open the settings screen (view mode, shelf tab, theme, aspect ratio)
     --theme <NAME>            Apply theme (switches live if running, or updates config)
     --list-themes             List available built-in and user themes
     --reload-style            Reload CSS styling in running instance
@@ -383,6 +385,16 @@ fn main() {
             }
             return;
         }
+        "--drag-out" => {
+            if let Some(target) = args.get(2) {
+                let path = Path::new(target);
+                let msg = ImageManager::start_external_drag(path, ImageManager::is_image_path(path));
+                println!("{}", msg);
+            } else {
+                eprintln!("Error: Missing path for --drag-out");
+            }
+            return;
+        }
         "--toggle" => {
             if let Ok(resp) = send_command("toggle") {
                 if resp == "ok" {
@@ -400,13 +412,19 @@ fn main() {
             launch_tui_terminal();
         }
         "--tui" => {
-            if let Err(error) = run_tui() {
+            if let Err(error) = run_tui(false) {
                 eprintln!("Quick Shelf TUI failed: {}", error);
                 std::process::exit(1);
             }
         }
+        "--settings" => {
+            if let Err(error) = run_tui(true) {
+                eprintln!("Quick Shelf settings failed: {}", error);
+                std::process::exit(1);
+            }
+        }
         "--homescreen" | "--desktop" => {
-            if let Err(error) = run_tui() {
+            if let Err(error) = run_tui(false) {
                 eprintln!("Quick Shelf TUI failed: {}", error);
                 std::process::exit(1);
             }

@@ -2,6 +2,7 @@ use crate::config::{ShelfConfig, TuiLayout, TuiStyle};
 use crate::images::ImageManager;
 use crate::ipc::{IpcMessage, start_server};
 use crate::shortcuts::{Shortcut, ShortcutManager};
+use crate::themes;
 use crossterm::{
     event::{
         self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste,
@@ -30,7 +31,7 @@ enum ShelfItem {
     Image(crate::images::ImageItem),
 }
 
-pub fn run_tui() -> io::Result<()> {
+pub fn run_tui(open_settings: bool) -> io::Result<()> {
     let (sender, receiver) = channel::<IpcMessage>();
     start_server(sender)?;
 
@@ -44,7 +45,7 @@ pub fn run_tui() -> io::Result<()> {
     )?;
     let backend = CrosstermBackend::new(stdout);
     let mut terminal = Terminal::new(backend)?;
-    let result = TuiApp::new(receiver).run(&mut terminal);
+    let result = TuiApp::new(receiver, open_settings).run(&mut terminal);
     disable_raw_mode()?;
     execute!(
         terminal.backend_mut(),
@@ -76,10 +77,12 @@ struct TuiApp {
     grid_cols: usize,
     card_width: u16,
     card_height: u16,
+    settings_open: bool,
+    settings_selected: usize,
 }
 
 impl TuiApp {
-    fn new(receiver: Receiver<IpcMessage>) -> Self {
+    fn new(receiver: Receiver<IpcMessage>, open_settings: bool) -> Self {
         Self {
             config: ShelfConfig::load(),
             shortcuts: ShortcutManager::load(),
@@ -100,6 +103,8 @@ impl TuiApp {
             grid_cols: 2,
             card_width: 28,
             card_height: 7,
+            settings_open: open_settings,
+            settings_selected: 0,
         }
     }
 
@@ -170,32 +175,29 @@ impl TuiApp {
                 .map(ShelfItem::Image)
                 .collect::<Vec<_>>()
         };
+        let view = self.config.tui.layout.active_view.as_str();
+        let show_apps = view == "both" || view == "apps";
+        let show_images = view == "both" || view == "images";
         let mut items = Vec::new();
+        let mut added_apps = false;
+        let mut added_images = false;
         for section in &self.config.tui.layout.section_order {
             match section.as_str() {
-                "apps" | "shortcuts" => items.extend(apps()),
-                "images" | "media" => items.extend(images()),
+                "apps" | "shortcuts" if show_apps => {
+                    items.extend(apps());
+                    added_apps = true;
+                }
+                "images" | "media" if show_images => {
+                    items.extend(images());
+                    added_images = true;
+                }
                 _ => {}
             }
         }
-        if !self
-            .config
-            .tui
-            .layout
-            .section_order
-            .iter()
-            .any(|section| matches!(section.as_str(), "apps" | "shortcuts"))
-        {
+        if show_apps && !added_apps {
             items.extend(apps());
         }
-        if !self
-            .config
-            .tui
-            .layout
-            .section_order
-            .iter()
-            .any(|section| matches!(section.as_str(), "images" | "media"))
-        {
+        if show_images && !added_images {
             items.extend(images());
         }
         items
@@ -253,6 +255,10 @@ impl TuiApp {
             return false;
         }
 
+        if self.settings_open {
+            return self.handle_settings_key(code);
+        }
+
         let len = self.items().len();
         let is_bento = self.config.tui.layout.view_mode == "bento";
         let step = if is_bento { self.grid_cols.max(1) } else { 1 };
@@ -294,9 +300,177 @@ impl TuiApp {
             KeyCode::Enter | KeyCode::Char(' ') => self.activate_selected(),
             KeyCode::Delete | KeyCode::Char('d') => self.remove_selected(),
             KeyCode::Char('r') => self.reload(),
+            KeyCode::Char(',') => {
+                self.settings_open = true;
+                self.settings_selected = 0;
+            }
+            KeyCode::Tab => self.cycle_view(),
+            KeyCode::Char('1') => self.set_view("apps"),
+            KeyCode::Char('2') => self.set_view("images"),
+            KeyCode::Char('3') => self.set_view("both"),
             _ => {}
         }
         false
+    }
+
+    fn cycle_view(&mut self) {
+        let cur = &self.config.tui.layout.active_view;
+        let next = match cur.as_str() {
+            "both" => "apps",
+            "apps" => "images",
+            _ => "both",
+        };
+        self.set_view(next);
+    }
+
+    fn set_view(&mut self, view: &str) {
+        self.config.tui.layout.active_view = view.to_string();
+        let _ = self.config.save();
+        self.selected = self.selected.min(self.items().len().saturating_sub(1));
+        self.message = format!("Shelf view: {}", view);
+    }
+
+    fn handle_settings_key(&mut self, code: KeyCode) -> bool {
+        match code {
+            KeyCode::Esc | KeyCode::Char('q') => {
+                self.settings_open = false;
+                false
+            }
+            KeyCode::Enter => {
+                self.settings_open = false;
+                let _ = self.config.save();
+                self.reload();
+                self.message = "Settings saved".into();
+                false
+            }
+            KeyCode::Char('j') | KeyCode::Down => {
+                self.settings_selected = (self.settings_selected + 1).min(4);
+                false
+            }
+            KeyCode::Char('k') | KeyCode::Up => {
+                self.settings_selected = self.settings_selected.saturating_sub(1);
+                false
+            }
+            KeyCode::Char('h') | KeyCode::Left => self.settings_change(-1),
+            KeyCode::Char('l') | KeyCode::Right => self.settings_change(1),
+            _ => false,
+        }
+    }
+
+    fn settings_change(&mut self, delta: isize) {
+        let idx = self.settings_selected;
+        match idx {
+            0 => {
+                let cur = &mut self.config.tui.layout.view_mode;
+                *cur = if cur == "bento" {
+                    "list".to_string()
+                } else {
+                    "bento".to_string()
+                };
+            }
+            1 => {
+                let cur = &mut self.config.tui.layout.active_view;
+                *cur = match cur.as_str() {
+                    "both" => "apps",
+                    "apps" => "images",
+                    _ => "both",
+                }
+                .to_string();
+            }
+            2 => {
+                let themes = themes::list_available_themes();
+                if themes.is_empty() {
+                    return;
+                }
+                let cur = &self.config.theme;
+                let pos = themes.iter().position(|t| t == cur).unwrap_or(0);
+                let n = (pos as isize + delta).rem_euclid(themes.len() as isize) as usize;
+                self.config.theme = themes[n].clone();
+            }
+            3 => {
+                let ratios = ["1:1", "16:9", "4:3", "free"];
+                let cur = &self.config.tui.layout.aspect_ratio;
+                let pos = ratios.iter().position(|r| r == cur).unwrap_or(0);
+                self.config.tui.layout.aspect_ratio =
+                    ratios[(pos as isize + delta).rem_euclid(4) as usize].to_string();
+            }
+            _ => {}
+        }
+    }
+
+    fn render_settings(&mut self, frame: &mut Frame, area: Rect, colors: &Palette) {
+        let modal = centered_rect(60, 70, area);
+        frame.render_widget(Clear, modal);
+        let block = Block::default()
+            .title(Line::from(Span::styled(
+                " Settings ",
+                Style::default()
+                    .fg(colors.accent)
+                    .add_modifier(Modifier::BOLD),
+            )))
+            .borders(Borders::ALL)
+            .border_style(Style::default().fg(colors.accent))
+            .style(Style::default().bg(colors.background).fg(colors.foreground));
+        frame.render_widget(block, modal);
+
+        let inner = Rect {
+            x: modal.x.saturating_add(1),
+            y: modal.y.saturating_add(1),
+            width: modal.width.saturating_sub(2),
+            height: modal.height.saturating_sub(2),
+        };
+
+        let rows = [
+            ("View mode", self.config.tui.layout.view_mode.as_str()),
+            ("Shelf tab", self.config.tui.layout.active_view.as_str()),
+            ("Theme", self.config.theme.as_str()),
+            ("Aspect ratio", self.config.tui.layout.aspect_ratio.as_str()),
+            ("Save and close", ""),
+        ];
+
+        for (i, (label, value)) in rows.iter().enumerate() {
+            let y = inner.y.saturating_add(i as u16 * 2);
+            if y >= inner.y.saturating_add(inner.height).saturating_sub(1) {
+                break;
+            }
+            let is_sel = i == self.settings_selected;
+            let style = if is_sel {
+                Style::default()
+                    .fg(colors.foreground)
+                    .bg(colors.selected)
+                    .add_modifier(Modifier::BOLD)
+            } else {
+                Style::default().fg(colors.foreground)
+            };
+            let text = if i == 4 {
+                label.to_string()
+            } else {
+                format!("{:<16} {}", label, value)
+            };
+            frame.render_widget(
+                Paragraph::new(Span::styled(text, style)),
+                Rect {
+                    x: inner.x,
+                    y,
+                    width: inner.width,
+                    height: 1,
+                },
+            );
+        }
+
+        let hint_y = inner.y.saturating_add(rows.len() as u16 * 2).saturating_add(1);
+        frame.render_widget(
+            Paragraph::new(Span::styled(
+                "up/down choose  left/right change  enter save  esc cancel",
+                Style::default().fg(colors.muted),
+            )),
+            Rect {
+                x: inner.x,
+                y: hint_y,
+                width: inner.width,
+                height: 1,
+            },
+        );
     }
 
     fn trigger_external_drag(&mut self, index: usize) {
@@ -370,7 +544,7 @@ impl TuiApp {
     }
 
     fn handle_mouse(&mut self, kind: MouseEventKind, column: u16, row: u16) {
-        if self.app_picker_open {
+        if self.app_picker_open || self.settings_open {
             match kind {
                 MouseEventKind::ScrollDown => {
                     let count = self.filtered_system_apps().len();
@@ -512,6 +686,11 @@ impl TuiApp {
         } else {
             " [List] "
         };
+        let tab_badge = match layout.active_view.as_str() {
+            "apps" => " [Apps] ",
+            "images" => " [Images] ",
+            _ => " [All] ",
+        };
 
         let outer = Block::default()
             .title(Line::from(vec![
@@ -521,6 +700,7 @@ impl TuiApp {
                     Style::default().fg(colors.foreground).add_modifier(Modifier::BOLD),
                 ),
                 Span::styled(view_badge, Style::default().fg(colors.accent)),
+                Span::styled(tab_badge, Style::default().fg(colors.muted)),
                 Span::styled(
                     format!("{} items ", self.items().len()),
                     Style::default().fg(colors.muted),
@@ -581,7 +761,9 @@ impl TuiApp {
             frame.render_widget(search, chunks[0]);
         }
 
-        if self.app_picker_open {
+        if self.settings_open {
+            self.render_settings(frame, chunks[1], &colors);
+        } else if self.app_picker_open {
             self.render_app_picker(frame, chunks[1], &colors);
         } else if layout.view_mode == "bento" {
             self.render_bento_grid(frame, self.content_area, &colors);

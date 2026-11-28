@@ -160,6 +160,10 @@ impl ImageManager {
     }
 
     pub fn start_external_drag(path: &Path, is_image: bool) -> String {
+        if !path.exists() {
+            return format!("Drag failed: file not found: {}", path.display());
+        }
+
         let abs_path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
         let uri = format!("file://{}", abs_path.to_string_lossy());
 
@@ -190,7 +194,7 @@ impl ImageManager {
             }
         }
 
-        "Copied to clipboard (Ctrl+V into any app, install ripdrag for direct drag)".to_string()
+        "Copied to clipboard (Ctrl+V into any app; install ripdrag or dragon for direct drag)".to_string()
     }
 
     pub fn generate_halfblock_thumbnail(
