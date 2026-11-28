@@ -351,8 +351,14 @@ impl TuiApp {
                 self.settings_selected = self.settings_selected.saturating_sub(1);
                 false
             }
-            KeyCode::Char('h') | KeyCode::Left => self.settings_change(-1),
-            KeyCode::Char('l') | KeyCode::Right => self.settings_change(1),
+            KeyCode::Char('h') | KeyCode::Left => {
+                self.settings_change(-1);
+                false
+            }
+            KeyCode::Char('l') | KeyCode::Right => {
+                self.settings_change(1);
+                false
+            }
             _ => false,
         }
     }
