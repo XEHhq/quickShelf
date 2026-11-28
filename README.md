@@ -16,6 +16,8 @@ as the rest of the desktop.
 - In-TUI App Picker: Press `a` or `s` to search installed system applications and pin them instantly.
 - External Drag-and-Drop: Press `x`, middle-click, or drag outside the window to drop items directly into Discord, GIMP, browsers, or file managers via ripdrag/dragon and Wayland clipboard.
 - Mouse Interaction: Click to open, right-click to remove, scroll to select, and drag within a shelf to reorder.
+- Tab-based shelves: Press `Tab` (or `1`/`2`/`3`) to switch between the All, Apps, and Images shelves.
+- Settings screen: Press `,` or run `quick-shelf --settings` to set view mode, shelf tab, theme, and aspect ratio without editing config files directly.
 - Image Shelf: Add image paths through bracketed paste, preview dimensions, and drag out to external apps.
 - Single Instance IPC: Fast Unix domain socket communication handles toggling, styling reloads, and adding items from scripts or keybindings.
 - Dynamic Theming: Adapts to wallpaper colors using Matugen with live palette reloading.
@@ -63,8 +65,11 @@ quick-shelf --tui
 
 Use `q` or `Esc` to quit, arrow keys or `j`/`k` to move, `Enter` to open,
 `d` or right-click to remove, and left-button drag to reorder items within
-the app or image shelf. Dropping a path into a bracketed-paste-capable
-terminal adds a `.desktop` shortcut or supported image.
+the app or image shelf. Press `Tab` (or `1`/`2`/`3`) to switch between the
+All, Apps, and Images shelves. Press `,` to open the settings screen and
+change view mode, shelf tab, theme, or aspect ratio without editing config
+files directly. Dropping a path into a bracketed-paste-capable terminal adds
+a `.desktop` shortcut or supported image.
 
 ### Toggle Mode
 
@@ -113,6 +118,8 @@ OPTIONS:
     --add-shortcut <PATH>     Add an application .desktop file or executable
     --add-image <PATH>        Add an image to the shelf
     --clear-images            Clear all images from the shelf
+    --drag-out <PATH>         Drag a file or image out to another app (clipboard or ripdrag/dragon)
+    --settings                Open the settings screen (view mode, shelf tab, theme, aspect ratio)
     --theme <NAME>            Apply theme (switches live if running, or updates config)
     --list-themes             List available built-in and user themes
     --reload-style            Reload CSS styling in running instance
@@ -167,6 +174,7 @@ and bracketed paste accepts paths from terminal file managers.
 - `margin_right`: Offset from right screen edge in pixels.
 - `width`: Widget width in pixels.
 - `default_view`: Default tab to show (`both`, `apps`, or `media`).
+- `tui.layout.active_view`: Which shelf to show in the terminal UI (`both`, `apps`, or `images`). Switch at runtime with `Tab` or `1`/`2`/`3`, or in the settings screen.
 - `layer`: Layer shell level (`bottom` sits behind normal windows on the desktop).
 - `tui`: Terminal UI color tokens. Every value is a six-digit hex color and
   can be changed without rebuilding Quick Shelf.
