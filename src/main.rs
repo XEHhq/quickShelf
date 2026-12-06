@@ -164,7 +164,7 @@ fn pick_and_add_app() {
 fn update_and_notify() {
     println!("Checking for Quick Shelf updates...");
     let dest_bin = env::current_exe().unwrap_or_else(|_| Path::new("quick-shelf").to_path_buf());
-    let url = "https://github.com/bitzzdev/quickShelf/releases/download/quick-shelf-latest/quick-shelf-x86_64";
+    let url = "https://github.com/XEHhq/quickshelf/releases/download/quick-shelf-latest/quick-shelf-x86_64-unknown-linux-gnu";
     let temp_file = format!("/tmp/quick-shelf-update-{}", std::process::id());
 
     let curl = Command::new("curl")
@@ -188,7 +188,7 @@ fn update_and_notify() {
                     "-i",
                     "quick-shelf",
                     "Quick Shelf",
-                    "quickShelf updated by github.com/bitzzdev",
+                    "Quick Shelf updated by github.com/XEHhq",
                 ])
                 .spawn();
             return;
