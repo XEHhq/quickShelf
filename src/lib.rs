@@ -110,8 +110,9 @@ pub mod config_mode {
                 ConfigSection::Themes => {
                     let current = &self.config.theme;
                     let mut items = vec![("Active Theme", current.clone(), "Press Enter to cycle")];
-                    for t in list_available_themes() {
-                        let status = if t == *current { "✓ Active" } else { "Available" };
+                    let themes: Vec<_> = list_available_themes().collect();
+                    for t in &themes {
+                        let status = if t == current { "✓ Active" } else { "Available" };
                         items.push((t.as_str(), status.into(), ""));
                     }
                     items
