@@ -9,6 +9,8 @@ pub mod ipc;
 pub mod shortcuts;
 pub mod themes;
 pub mod tui;
+
+#[cfg(feature = "gtk-ui")]
 pub mod ui;
 
 /// Plugin trait for extending Quick Shelf with custom screens
