@@ -1,18 +1,15 @@
-mod config;
-mod images;
-mod ipc;
-mod shortcuts;
-mod themes;
-mod tui;
+//! Quick Shelf - Mouse-enabled terminal shelf for app shortcuts and image drop previews
 
-use images::ImageManager;
-use ipc::send_command;
-use shortcuts::ShortcutManager;
+use quick_shelf::config_mode::run_config_mode;
+use quick_shelf::images::ImageManager;
+use quick_shelf::ipc::send_command;
+use quick_shelf::shortcuts::ShortcutManager;
+use quick_shelf::themes::list_available_themes;
+use quick_shelf::tui::run_tui;
 use std::env;
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
-use tui::run_tui;
 
 fn print_help() {
     println!(
@@ -27,6 +24,7 @@ OPTIONS:
     --toggle                  Toggle popup shelf visibility (or launch popup if not running)
     --popup                   Show popup shelf window
     --tui                     Run the mouse-enabled terminal shelf directly
+    --config                  Run Quick Shelf's built-in configuration TUI
     --bento                   Set shelf view format to bento box tile grid
     --list                    Set shelf view format to vertical list
     --view <MODE>             Set or show view format ('bento' or 'list')
@@ -64,7 +62,9 @@ fn launch_tui_terminal() {
 
     for candidate in candidates {
         let mut parts = candidate.split_whitespace();
-        let Some(program) = parts.next() else { continue };
+        let Some(program) = parts.next() else {
+            continue;
+        };
         let mut command = Command::new(program);
         command.args(parts);
         if program == "foot" {
@@ -221,7 +221,7 @@ fn main() {
         }
         "--aspect-ratio" | "--ratio" => {
             if let Some(ratio) = args.get(2) {
-                let mut cfg = config::ShelfConfig::load();
+                let mut cfg = quick_shelf::config::ShelfConfig::load();
                 cfg.tui.layout.aspect_ratio = ratio.clone();
                 if let Err(e) = cfg.save() {
                     eprintln!("Failed to save aspect ratio: {}", e);
@@ -230,13 +230,13 @@ fn main() {
                     println!("Aspect ratio set to '{}' in config.", ratio);
                 }
             } else {
-                let cfg = config::ShelfConfig::load();
+                let cfg = quick_shelf::config::ShelfConfig::load();
                 println!("Current aspect ratio: {}", cfg.tui.layout.aspect_ratio);
             }
             return;
         }
         "--bento" => {
-            let mut cfg = config::ShelfConfig::load();
+            let mut cfg = quick_shelf::config::ShelfConfig::load();
             cfg.tui.layout.view_mode = "bento".to_string();
             let _ = cfg.save();
             let _ = send_command("refresh");
@@ -244,7 +244,7 @@ fn main() {
             return;
         }
         "--list" => {
-            let mut cfg = config::ShelfConfig::load();
+            let mut cfg = quick_shelf::config::ShelfConfig::load();
             cfg.tui.layout.view_mode = "list".to_string();
             let _ = cfg.save();
             let _ = send_command("refresh");
@@ -253,13 +253,13 @@ fn main() {
         }
         "--view" => {
             if let Some(mode) = args.get(2) {
-                let mut cfg = config::ShelfConfig::load();
+                let mut cfg = quick_shelf::config::ShelfConfig::load();
                 cfg.tui.layout.view_mode = mode.clone();
                 let _ = cfg.save();
                 let _ = send_command("refresh");
                 println!("View format set to '{}'.", mode);
             } else {
-                let cfg = config::ShelfConfig::load();
+                let cfg = quick_shelf::config::ShelfConfig::load();
                 println!("Current view format: {}", cfg.tui.layout.view_mode);
             }
             return;
@@ -278,7 +278,7 @@ fn main() {
                 }
                 let mut mgr = ShortcutManager::load();
                 let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or(target);
-                mgr.add(shortcuts::Shortcut {
+                mgr.add(quick_shelf::shortcuts::Shortcut {
                     id: stem.to_string(),
                     name: stem.to_string(),
                     exec: target.to_string(),
@@ -307,9 +307,9 @@ fn main() {
             return;
         }
         "--list-themes" => {
-            let current = config::ShelfConfig::load().theme;
+            let current = quick_shelf::config::ShelfConfig::load().theme;
             println!("Available themes:");
-            for t in themes::list_available_themes() {
+            for t in list_available_themes() {
                 if t == current {
                     println!("* {} (active)", t);
                 } else {
@@ -323,7 +323,7 @@ fn main() {
                 if let Ok(resp) = send_command(&format!("set-theme {}", theme_name)) {
                     println!("Applied theme '{}' via IPC: {}", theme_name, resp);
                 } else {
-                    let mut cfg = config::ShelfConfig::load();
+                    let mut cfg = quick_shelf::config::ShelfConfig::load();
                     cfg.theme = theme_name.clone();
                     if let Err(e) = cfg.save() {
                         eprintln!("Failed to save theme to config: {}", e);
@@ -354,7 +354,7 @@ fn main() {
                 }
                 let mut mgr = ShortcutManager::load();
                 let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or(target);
-                mgr.add(shortcuts::Shortcut {
+                mgr.add(quick_shelf::shortcuts::Shortcut {
                     id: stem.to_string(),
                     name: stem.to_string(),
                     exec: target.to_string(),
@@ -402,6 +402,12 @@ fn main() {
         "--tui" => {
             if let Err(error) = run_tui() {
                 eprintln!("Quick Shelf TUI failed: {}", error);
+                std::process::exit(1);
+            }
+        }
+        "--config" => {
+            if let Err(error) = run_config_mode() {
+                eprintln!("Quick Shelf config TUI failed: {}", error);
                 std::process::exit(1);
             }
         }
