@@ -1,5 +1,12 @@
 # Quick Shelf
 
+> ⚠️ **This repository has moved to [XEHhq/quickShelf](https://github.com/XEHhq/quickShelf)**
+>
+> This repository is archived and no longer maintained. Please update your remotes:
+> ```bash
+> git remote set-url origin https://github.com/XEHhq/quickShelf.git
+> ```
+
 Mouse-enabled terminal shelf for application shortcuts and image drop previews.
 
 Quick Shelf is a Rofi-style terminal UI written in Rust. It provides a
