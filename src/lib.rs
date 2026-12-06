@@ -86,7 +86,7 @@ pub mod config_mode {
             }
         }
 
-        pub fn section_items(&self, section: ConfigSection) -> Vec<(&'static str, String, &'static str)> {
+        pub fn section_items(&self, section: ConfigSection) -> Vec<(String, String, &'static str)> {
             match section {
                 ConfigSection::General => vec![
                     ("Theme", self.config.theme.clone(), "Theme name (bitzdots, tokyonight, catppuccin, nord, dracula, gruvbox, everforest, rose-pine)"),
@@ -109,11 +109,11 @@ pub mod config_mode {
                 ],
                 ConfigSection::Themes => {
                     let current = &self.config.theme;
-                    let mut items = vec![("Active Theme", current.clone(), "Press Enter to cycle")];
+                    let mut items = vec![("Active Theme".to_string(), current.clone(), "Press Enter to cycle")];
                     let themes: Vec<_> = list_available_themes().collect();
                     for t in &themes {
                         let status = if t == current { "✓ Active" } else { "Available" };
-                        items.push((t.as_str(), status.into(), ""));
+                        items.push((t.to_string(), status.into(), ""));
                     }
                     items
                 }
@@ -125,7 +125,7 @@ pub mod config_mode {
             }
         }
 
-        pub fn current_items(&self) -> Vec<(&'static str, String, &'static str)> {
+        pub fn current_items(&self) -> Vec<(String, String, &'static str)> {
             self.section_items(self.selected_section)
         }
     }
