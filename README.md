@@ -45,7 +45,7 @@ Download the latest release binary directly:
 
 ```bash
 mkdir -p ~/.local/bin
-curl -fsSL https://github.com/bitzzdev/quickShelf/releases/download/quick-shelf-latest/quick-shelf-x86_64 -o ~/.local/bin/quick-shelf
+curl -fsSL https://github.com/XEHhq/quickShelf/releases/download/quick-shelf-latest/quick-shelf-x86_64-unknown-linux-gnu -o ~/.local/bin/quick-shelf
 chmod +x ~/.local/bin/quick-shelf
 ```
 
@@ -302,6 +302,6 @@ The resulting binary will be placed at `target/release/quick-shelf`.
 
 Quick Shelf Source License and Non-Commercial Agreement. See [LICENSE](LICENSE) for details:
 - Free for personal, educational, and non-commercial use.
-- Forkers and redistributors must provide clear attribution and a link to https://github.com/bitzzdev/quickShelf.
+- Forkers and redistributors must provide clear attribution and a link to https://github.com/XEHhq/quickShelf.
 - Derivatives cannot be modified and distributed under another license.
 - Commercial use requires prior written permission from Dev Borah and may require a one-time or periodic fee.
