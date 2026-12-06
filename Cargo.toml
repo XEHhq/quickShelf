@@ -18,7 +18,7 @@ path = "src/main.rs"
 [dependencies]
 glib = "0.18"
 gdk-pixbuf = "0.18"
-gtk = { version = "0.18", features = ["v4_10"] }
+gtk = { version = "0.18", features = ["v4_8"] }
 gdk = "0.18"
 gtk-layer-shell = "0.7"
 ratatui = "0.29"
