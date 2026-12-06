@@ -89,28 +89,28 @@ pub mod config_mode {
         pub fn section_items(&self, section: ConfigSection) -> Vec<(String, String, &'static str)> {
             match section {
                 ConfigSection::General => vec![
-                    ("Theme", self.config.theme.clone(), "Theme name (bitzdots, tokyonight, catppuccin, nord, dracula, gruvbox, everforest, rose-pine)"),
-                    ("Homescreen Anchor", self.config.homescreen_anchor.clone(), "top-right, top-left, bottom-right, bottom-left"),
+                    ("Theme".to_string(), self.config.theme.clone(), "Theme name (bitzdots, tokyonight, catppuccin, nord, dracula, gruvbox, everforest, rose-pine)"),
+                    ("Homescreen Anchor".to_string(), self.config.homescreen_anchor.clone(), "top-right, top-left, bottom-right, bottom-left"),
                 ],
                 ConfigSection::Appearance => vec![
-                    ("Margin Top", self.config.margin_top.to_string(), "px"),
-                    ("Margin Right", self.config.margin_right.to_string(), "px"),
-                    ("Margin Bottom", self.config.margin_bottom.to_string(), "px"),
-                    ("Margin Left", self.config.margin_left.to_string(), "px"),
-                    ("Width", self.config.width.to_string(), "px"),
-                    ("Max Height", self.config.max_height.to_string(), "px"),
+                    ("Margin Top".to_string(), self.config.margin_top.to_string(), "px"),
+                    ("Margin Right".to_string(), self.config.margin_right.to_string(), "px"),
+                    ("Margin Bottom".to_string(), self.config.margin_bottom.to_string(), "px"),
+                    ("Margin Left".to_string(), self.config.margin_left.to_string(), "px"),
+                    ("Width".to_string(), self.config.width.to_string(), "px"),
+                    ("Max Height".to_string(), self.config.max_height.to_string(), "px"),
                 ],
                 ConfigSection::Layout => vec![
-                    ("Default View", self.config.default_view.clone(), "both, apps, media"),
-                    ("Layer", self.config.layer.clone(), "bottom, top, overlay"),
-                    ("TUI Width %", self.config.tui.layout.width_percent.to_string(), "1-100"),
-                    ("TUI Height %", self.config.tui.layout.height_percent.to_string(), "1-100"),
-                    ("Show Details", self.config.tui.layout.show_details.to_string(), "true/false"),
+                    ("Default View".to_string(), self.config.default_view.clone(), "both, apps, media"),
+                    ("Layer".to_string(), self.config.layer.clone(), "bottom, top, overlay"),
+                    ("TUI Width %".to_string(), self.config.tui.layout.width_percent.to_string(), "1-100"),
+                    ("TUI Height %".to_string(), self.config.tui.layout.height_percent.to_string(), "1-100"),
+                    ("Show Details".to_string(), self.config.tui.layout.show_details.to_string(), "true/false"),
                 ],
                 ConfigSection::Themes => {
                     let current = &self.config.theme;
                     let mut items = vec![("Active Theme".to_string(), current.clone(), "Press Enter to cycle")];
-                    let themes: Vec<_> = list_available_themes().collect();
+                    let themes: Vec<_> = list_available_themes().into_iter().collect();
                     for t in &themes {
                         let status = if t == current { "✓ Active" } else { "Available" };
                         items.push((t.to_string(), status.into(), ""));
@@ -118,9 +118,9 @@ pub mod config_mode {
                     items
                 }
                 ConfigSection::About => vec![
-                    ("Version", env!("CARGO_PKG_VERSION").into(), ""),
-                    ("Repository", "https://github.com/XEHhq/quickshelf".into(), ""),
-                    ("License", "Quick Shelf Source and Non-Commercial Agreement".into(), ""),
+                    ("Version".to_string(), env!("CARGO_PKG_VERSION").into(), ""),
+                    ("Repository".to_string(), "https://github.com/XEHhq/quickshelf".into(), ""),
+                    ("License".to_string(), "Quick Shelf Source and Non-Commercial Agreement".into(), ""),
                 ],
             }
         }
