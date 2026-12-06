@@ -111,7 +111,8 @@ pub mod config_mode {
                     let current = &self.config.theme;
                     let mut items = vec![("Active Theme", current.clone(), "Press Enter to cycle")];
                     for t in list_available_themes() {
-                        items.push((t, if t == *current { "✓ Active" } else { "Available" }.into(), ""));
+                        let status = if t == *current { "✓ Active" } else { "Available" };
+                        items.push((t.as_str(), status.into(), ""));
                     }
                     items
                 }
@@ -202,7 +203,7 @@ pub mod config_mode {
     fn cycle_value(config: &mut ShelfConfig, label: &str) {
         match label {
             "Theme" => {
-                let themes: Vec<_> = list_available_themes().collect();
+                let themes: Vec<_> = list_available_themes().into_iter().collect();
                 let idx = themes.iter().position(|t| *t == config.theme).unwrap_or(0);
                 config.theme = themes[(idx + 1) % themes.len()].to_string();
             }
