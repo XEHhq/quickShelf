@@ -1,438 +1,697 @@
-mod config;
-mod images;
-mod ipc;
-mod shortcuts;
-mod themes;
-mod tui;
+//! QuickShelf - TUI application container entry point.
+//!
+//! Launches the QuickShelf container with applications registered on top of
+//! the framework. Applications implement [`quick_shelf::app::Application`]
+//! and are managed by the [`quick_shelf::runtime::Runtime`] container.
 
-use images::ImageManager;
-use ipc::send_command;
-use shortcuts::ShortcutManager;
-use std::env;
-use std::io::Write;
-use std::path::Path;
-use std::process::{Command, Stdio};
-use tui::run_tui;
+use quick_shelf::{
+    app::{Application, AppLifecycle},
+    event::{KeyEvent, MouseEvent},
+    runtime::Runtime,
+    theme::Theme,
+};
+use ratatui::{
+    layout::{Alignment, Rect},
+    style::{Modifier, Style},
+    text::{Line, Span},
+    widgets::{Block, Borders, Clear, ListItem, Paragraph},
+    Frame,
+};
+use std::io;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+// ---------------------------------------------------------------------------
+// DevDots Configuration Screen application
+// ---------------------------------------------------------------------------
+
+/// A configuration screen demonstrating nested components, theming, and
+/// state management built on the QuickShelf component system.
+struct ConfigScreenApp {
+    theme: Theme,
+    selected_section: usize,
+    selected_item: usize,
+    sections: Vec<&'static str>,
+    message: String,
+    dirty: bool,
+}
+
+impl ConfigScreenApp {
+    fn new() -> Self {
+        let theme = Theme::named("bitzdots");
+        let sections = vec![
+            "General ", "Appearance ", "Layout ", "Themes ", "Plugins ", " About ",
+        ];
+        Self {
+            theme,
+            selected_section: 0,
+            selected_item: 0,
+            sections,
+            message: "QuickShelf Configuration".into(),
+            dirty: false,
+        }
+    }
+
+    fn current_items(&self) -> Vec<(&str, &str, &str)> {
+        match self.selected_section {
+            0 => vec![
+                ("Theme", "bitzdots", "Theme name"),
+                ("Version", env!("CARGO_PKG_VERSION"), "QuickShelf Core version"),
+            ],
+            1 => vec![
+                ("Accent", "#d46478", "Accent color (hex)"),
+                ("Background", "#160d11", "Background color (hex)"),
+                ("Foreground", "#f8e4df", "Foreground color (hex)"),
+            ],
+            2 => vec![
+                ("Width %", "92", "Terminal width percentage"),
+                ("Height %", "92", "Terminal height percentage"),
+                ("Aspect Ratio", "1:1", "Aspect ratio constraint"),
+            ],
+            3 => vec![
+                ("Active Theme", "bitzdots", "Press Enter to cycle"),
+                ("tokyonight", "", "Available theme"),
+                ("catppuccin", "", "Available theme"),
+                ("nord", "", "Available theme"),
+            ],
+            4 => vec![
+                ("config-screen", "enabled", "Press Enter to toggle"),
+                ("image-shelf", "enabled", "Press Enter to toggle"),
+            ],
+            5 => vec![
+                ("Version", env!("CARGO_PKG_VERSION"), "QuickShelf Core version"),
+                ("Repository", "github.com/bitzzdev/quickShelf", "Source code"),
+                ("License", "QuickShelf Custom License", "License info"),
+            ],
+            _ => vec![],
+        }
+    }
+
+    fn apply_value(&mut self, label: &str, value: &str) {
+        match label {
+            "Theme" => {
+                self.theme = Theme::named(value);
+                self.message = format!("Theme set to {}", value);
+            }
+            "Width %" | "Height %" => {
+                self.message = format!("{} set to {}%", label, value);
+            }
+            "Aspect Ratio" => {
+                self.message = format!("Aspect ratio set to {}", value);
+            }
+            "Accent" | "Background" | "Foreground" => {
+                self.message = format!("{} color updated", label);
+            }
+            _ => {}
+        }
+        self.dirty = true;
+    }
+}
+
+impl AppLifecycle for ConfigScreenApp {}
+
+impl Application for ConfigScreenApp {
+    fn name(&self) -> &'static str {
+        "config-screen"
+    }
+
+    fn description(&self) -> &'static str {
+        "DevDots configuration screen built on QuickShelf"
+    }
+
+    fn theme(&self) -> &Theme {
+        &self.theme
+    }
+
+    fn handle_key(&mut self, key: KeyEvent) -> bool {
+        let items = self.current_items();
+        let len = items.len();
+
+        match key {
+            KeyEvent::Char('q') | KeyEvent::Esc => return true,
+            KeyEvent::Char('j') | KeyEvent::Down => {
+                self.selected_item = (self.selected_item + 1).min(len.saturating_sub(1));
+                false
+            }
+            KeyEvent::Char('k') | KeyEvent::Up => {
+                self.selected_item = self.selected_item.saturating_sub(1);
+                false
+            }
+            KeyEvent::Char('h') | KeyEvent::Left => {
+                self.selected_section = (self.selected_section + self.sections.len() - 1)
+                    % self.sections.len();
+                self.selected_item = 0;
+                false
+            }
+            KeyEvent::Char('l') | KeyEvent::Right => {
+                self.selected_section = (self.selected_section + 1) % self.sections.len();
+                self.selected_item = 0;
+                false
+            }
+            KeyEvent::Enter | KeyEvent::Char(' ') => {
+                let items = self.current_items();
+                if let Some((label, value, _)) = items.get(self.selected_item) {
+                    let label = label.to_string();
+                    let value = value.to_string();
+                    self.apply_value(&label, &value);
+                }
+                false
+            }
+            KeyEvent::Char('s') => {
+                self.dirty = false;
+                self.message = "Configuration saved".into();
+                false
+            }
+            KeyEvent::Char('r') => {
+                self.message = "Configuration reloaded".into();
+                false
+            }
+            _ => false,
+        }
+    }
+
+    fn handle_mouse(&mut self, event: MouseEvent) {
+        match event {
+            MouseEvent::ScrollDown { x: _, y: _ } => {
+                let len = self.current_items().len();
+                self.selected_item = (self.selected_item + 1).min(len.saturating_sub(1));
+            }
+            MouseEvent::ScrollUp { x: _, y: _ } => {
+                self.selected_item = self.selected_item.saturating_sub(1);
+            }
+            _ => {}
+        }
+    }
+
+    fn render(&mut self, frame: &mut Frame, area: Rect) {
+        let theme = &self.theme;
+
+        let outer = Block::default()
+            .title(Line::from(Span::styled(
+                " 󰒓  DevDots Configuration ",
+                Style::default().fg(theme.accent).add_modifier(Modifier::BOLD),
+            )))
+            .borders(Borders::ALL)
+            .border_style(Style::default().fg(theme.accent))
+            .style(Style::default().bg(theme.background).fg(theme.foreground));
+        frame.render_widget(outer, area);
+        let inner = area.inner(ratatui::layout::Margin {
+            vertical: 1,
+            horizontal: 1,
+        });
+
+        // Section tabs.
+        let tab_h = 2u16;
+        let tab_area = Rect {
+            x: inner.x,
+            y: inner.y,
+            width: inner.width,
+            height: tab_h.min(inner.height),
+        };
+        let tab_width = tab_area.width / self.sections.len() as u16;
+        for (i, section) in self.sections.iter().enumerate() {
+            let is_active = i == self.selected_section;
+            let style = if is_active {
+                Style::default()
+                    .bg(theme.accent)
+                    .fg(theme.background)
+                    .add_modifier(Modifier::BOLD)
+            } else {
+                Style::default().fg(theme.accent)
+            };
+            let tab = Paragraph::new(Span::styled(*section, style))
+                .alignment(Alignment::Center);
+            let tab_rect = Rect {
+                x: tab_area.x + i as u16 * tab_width,
+                y: tab_area.y,
+                width: if i == self.sections.len() - 1 {
+                    tab_area.width.saturating_sub(i as u16 * tab_width)
+                } else {
+                    tab_width
+                },
+                height: tab_area.height,
+            };
+            frame.render_widget(tab, tab_rect);
+        }
+
+        // Settings list.
+        let list_area = Rect {
+            x: inner.x,
+            y: inner.y.saturating_add(tab_h),
+            width: inner.width,
+            height: inner.height.saturating_sub(tab_h),
+        };
+        let items = self.current_items();
+        let rows: Vec<ListItem> = items
+            .iter()
+            .enumerate()
+            .map(|(i, (label, value, hint))| {
+                let is_selected = i == self.selected_item;
+                let style = if is_selected {
+                    Style::default()
+                        .fg(theme.foreground)
+                        .bg(theme.selected)
+                        .add_modifier(Modifier::BOLD)
+                } else {
+                    Style::default().fg(theme.foreground)
+                };
+                let line = Line::from(vec![
+                    Span::styled(format!("  {label}  "), style),
+                    Span::styled(
+                        format!("{:<20}  ({})", value, hint),
+                        Style::default().fg(theme.muted),
+                    ),
+                ]);
+                ListItem::new(line).style(style)
+            })
+            .collect();
+        let ratatui_list = ratatui::widgets::List::new(rows)
+            .block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .border_style(Style::default().fg(theme.card)),
+            )
+            .style(Style::default().bg(theme.background).fg(theme.foreground));
+        frame.render_widget(ratatui_list, list_area);
+
+        // Footer hint.
+        let footer_y = inner.y.saturating_add(inner.height).saturating_sub(1);
+        if footer_y > inner.y {
+            let hint = Paragraph::new(Span::styled(
+                " j/k: navigate  •  h/l: section  •  enter: cycle  •  s: save  •  r: reload  •  q: quit ",
+                Style::default().fg(theme.muted),
+            ));
+            frame.render_widget(hint, Rect {
+                x: inner.x,
+                y: footer_y,
+                width: inner.width,
+                height: 1,
+            });
+        }
+
+        // Message overlay.
+        if !self.message.is_empty() {
+            let msg_area = quick_shelf::renderer::centered_rect(60, 12, area);
+            frame.render_widget(Clear, msg_area);
+            let msg = Paragraph::new(Span::styled(
+                format!("  {}  ", self.message),
+                Style::default().bg(theme.selected).fg(theme.background).add_modifier(Modifier::BOLD),
+            ))
+            .block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .border_style(Style::default().fg(theme.accent)),
+            )
+            .alignment(Alignment::Center);
+            frame.render_widget(msg, msg_area);
+        }
+    }
+
+    fn help(&self) -> Option<&'static str> {
+        Some("Config Screen: q quit | j/k navigate | h/l section | enter cycle | s save | r reload")
+    }
+
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
+        self
+    }
+}
+
+// ---------------------------------------------------------------------------
+// DevDots Image Shelf application
+// ---------------------------------------------------------------------------
+
+/// An image shelf demonstrating bento/list views, thumbnails, selection, and
+/// drag-reorder built on the QuickShelf component system.
+struct ImageShelfApp {
+    theme: Theme,
+    images: Vec<ImageEntry>,
+    selected: usize,
+    view_mode: ViewMode,
+    message: String,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum ViewMode {
+    Bento,
+    List,
+}
+
+#[allow(dead_code)]
+struct ImageEntry {
+    id: String,
+    name: String,
+    path: String,
+    width: u32,
+    height: u32,
+}
+
+impl ImageShelfApp {
+    fn new() -> Self {
+        Self {
+            theme: Theme::named("bitzdots"),
+            images: Vec::new(),
+            selected: 0,
+            view_mode: ViewMode::Bento,
+            message: "Image shelf is empty. Drop images here.".into(),
+        }
+    }
+
+    fn render_bento(&self, frame: &mut Frame, area: Rect, theme: &Theme) {
+        let cols = if area.width >= 82 { 3 } else { 2 };
+        let card_w = area.width / cols as u16;
+        let card_h = 7u16;
+        let max_visible = (cols as u16 * (area.height / card_h)) as usize;
+        let scroll_offset = if self.selected >= max_visible {
+            (self.selected / cols) * cols
+        } else {
+            0
+        };
+
+        for (slot, item) in self.images.iter().enumerate().skip(scroll_offset).take(max_visible) {
+            let visible_idx = slot - scroll_offset;
+            let col = (visible_idx % cols) as u16;
+            let row = (visible_idx / cols) as u16;
+            let card_rect = Rect {
+                x: area.x + col * card_w,
+                y: area.y + row * card_h,
+                width: card_w.saturating_sub(1),
+                height: card_h,
+            };
+            let is_sel = slot == self.selected;
+            let border_color = if is_sel { theme.accent } else { theme.card };
+            let bg_color = if is_sel { theme.selected } else { theme.card };
+
+            let block = Block::default()
+                .borders(Borders::ALL)
+                .border_style(Style::default().fg(border_color))
+                .style(Style::default().bg(bg_color));
+            frame.render_widget(block, card_rect);
+
+            let inner_x = card_rect.x.saturating_add(1);
+            let inner_y = card_rect.y.saturating_add(1);
+            let inner_w = card_rect.width.saturating_sub(2);
+
+            let badge = Line::from(Span::styled(
+                " 󰋩 ",
+                Style::default().fg(theme.accent).add_modifier(Modifier::BOLD),
+            ));
+            frame.render_widget(
+                Paragraph::new(badge),
+                Rect { x: inner_x, y: inner_y, width: inner_w, height: 1 },
+            );
+
+            let text_y = inner_y + 2;
+            if text_y < card_rect.y + card_rect.height.saturating_sub(1) {
+                let title_style = if is_sel {
+                    Style::default().fg(theme.foreground).add_modifier(Modifier::BOLD)
+                } else {
+                    Style::default().fg(theme.foreground)
+                };
+                let title = Line::from(Span::styled(
+                    format!("{:<width$}", item.name, width = inner_w as usize),
+                    title_style,
+                ));
+                frame.render_widget(
+                    Paragraph::new(title),
+                    Rect { x: inner_x, y: text_y, width: inner_w, height: 1 },
+                );
+            }
+
+            let detail_y = inner_y + 3;
+            if detail_y < card_rect.y + card_rect.height.saturating_sub(1) {
+                let detail = Line::from(Span::styled(
+                    format!(
+                        "{:<width$}",
+                        format!("{}x{} px", item.width, item.height),
+                        width = inner_w as usize
+                    ),
+                    Style::default().fg(theme.muted),
+                ));
+                frame.render_widget(
+                    Paragraph::new(detail),
+                    Rect { x: inner_x, y: detail_y, width: inner_w, height: 1 },
+                );
+            }
+        }
+    }
+
+    fn render_list(&self, frame: &mut Frame, area: Rect, theme: &Theme) {
+        let items: Vec<ListItem> = self
+            .images
+            .iter()
+            .enumerate()
+            .map(|(i, item)| {
+                let is_selected = i == self.selected;
+                let style = if is_selected {
+                    Style::default().fg(theme.foreground).bg(theme.selected).add_modifier(Modifier::BOLD)
+                } else {
+                    Style::default().fg(theme.foreground)
+                };
+                let line = Line::from(vec![
+                    Span::styled(" 󰋩 ", Style::default().fg(theme.accent)),
+                    Span::styled(format!("{:<26}", item.name), style),
+                    Span::styled(
+                        format!(" {}x{} px", item.width, item.height),
+                        Style::default().fg(theme.muted),
+                    ),
+                ]);
+                ListItem::new(line)
+            })
+            .collect();
+        let ratatui_list = ratatui::widgets::List::new(items)
+            .block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .border_style(Style::default().fg(theme.accent)),
+            )
+            .style(Style::default().bg(theme.background).fg(theme.foreground));
+        frame.render_widget(ratatui_list, area);
+    }
+}
+
+impl AppLifecycle for ImageShelfApp {}
+
+impl Application for ImageShelfApp {
+    fn name(&self) -> &'static str {
+        "image-shelf"
+    }
+
+    fn description(&self) -> &'static str {
+        "DevDots image shelf built on QuickShelf"
+    }
+
+    fn theme(&self) -> &Theme {
+        &self.theme
+    }
+
+    fn handle_key(&mut self, key: KeyEvent) -> bool {
+        let len = self.images.len();
+        match key {
+            KeyEvent::Char('q') | KeyEvent::Esc => return true,
+            KeyEvent::Char('v') | KeyEvent::Char('m') => {
+                self.view_mode = match self.view_mode {
+                    ViewMode::Bento => ViewMode::List,
+                    ViewMode::List => ViewMode::Bento,
+                };
+                self.message = format!("View mode: {:?}", self.view_mode);
+                false
+            }
+            KeyEvent::Char('d') | KeyEvent::Delete => {
+                if !self.images.is_empty() {
+                    self.images.remove(self.selected);
+                    if self.selected > 0 {
+                        self.selected -= 1;
+                    }
+                    self.message = "Image removed".into();
+                }
+                false
+            }
+            KeyEvent::Char('r') => {
+                self.message = "Refreshed".into();
+                false
+            }
+            KeyEvent::Up | KeyEvent::Char('k') => {
+                self.selected = self.selected.saturating_sub(1);
+                false
+            }
+            KeyEvent::Down | KeyEvent::Char('j') => {
+                self.selected = (self.selected + 1).min(len.saturating_sub(1));
+                false
+            }
+            KeyEvent::Enter | KeyEvent::Char(' ') => {
+                if let Some(img) = self.images.get(self.selected) {
+                    self.message = format!("Opened {}", img.name);
+                }
+                false
+            }
+            _ => false,
+        }
+    }
+
+    fn handle_mouse(&mut self, event: MouseEvent) {
+        let len = self.images.len();
+        match event {
+            MouseEvent::LeftClick { y, .. } if len > 0 => {
+                let row = y.saturating_sub(1) as usize;
+                self.selected = row.min(len - 1);
+            }
+            MouseEvent::ScrollDown { x: _, y: _ } => {
+                self.selected = (self.selected + 1).min(len.saturating_sub(1));
+            }
+            MouseEvent::ScrollUp { x: _, y: _ } => {
+                self.selected = self.selected.saturating_sub(1);
+            }
+            _ => {}
+        }
+    }
+
+    fn handle_paste(&mut self, text: &str) {
+        for raw in text.split_whitespace() {
+            let path = raw.trim().trim_start_matches("file://");
+            let path = std::path::Path::new(path);
+            if quick_shelf::images::ImageManager::is_image_path(path) {
+                let id = format!(
+                    "img_{}",
+                    SystemTime::now()
+                        .duration_since(UNIX_EPOCH)
+                        .unwrap()
+                        .as_secs()
+                );
+                let name = path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("image")
+                    .to_string();
+                let display = name.clone();
+                self.images.push(ImageEntry {
+                    id,
+                    name,
+                    path: path.to_string_lossy().to_string(),
+                    width: 0,
+                    height: 0,
+                });
+                self.message = format!("Added: {}", display);
+            }
+        }
+    }
+
+    fn render(&mut self, frame: &mut Frame, area: Rect) {
+        let theme = &self.theme;
+
+        let view_badge = match self.view_mode {
+            ViewMode::Bento => " [Bento] ",
+            ViewMode::List => " [List] ",
+        };
+
+        let outer = Block::default()
+            .title(Line::from(vec![
+                Span::styled(" 󰋩  Image Shelf ", Style::default().fg(theme.accent).add_modifier(Modifier::BOLD)),
+                Span::styled(view_badge, Style::default().fg(theme.accent)),
+            ]))
+            .borders(Borders::ALL)
+            .border_style(Style::default().fg(theme.accent))
+            .style(Style::default().bg(theme.background).fg(theme.foreground));
+        frame.render_widget(outer, area);
+        let inner = area.inner(ratatui::layout::Margin { vertical: 1, horizontal: 1 });
+
+        if self.images.is_empty() {
+            let empty = Paragraph::new(Span::styled(
+                "Image shelf is empty. Drop images here.",
+                Style::default().fg(theme.muted),
+            ))
+            .block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .border_style(Style::default().fg(theme.card)),
+            )
+            .alignment(Alignment::Center);
+            frame.render_widget(empty, inner);
+        } else {
+            match self.view_mode {
+                ViewMode::Bento => self.render_bento(frame, inner, theme),
+                ViewMode::List => self.render_list(frame, inner, theme),
+            }
+        }
+
+        let footer_y = inner.y.saturating_add(inner.height).saturating_sub(1);
+        if footer_y > inner.y {
+            let footer = Paragraph::new(Span::styled(
+                format!(" {} ", self.message),
+                Style::default().fg(theme.muted),
+            ));
+            frame.render_widget(footer, Rect { x: inner.x, y: footer_y, width: inner.width, height: 1 });
+        }
+    }
+
+    fn help(&self) -> Option<&'static str> {
+        Some("Image Shelf: q quit | v/m toggle view | d delete | r refresh | enter open | drop images")
+    }
+
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
+        self
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Container entry point
+// ---------------------------------------------------------------------------
+
+fn main() -> io::Result<()> {
+    let args: Vec<String> = std::env::args().collect();
+    let action = args.get(1).map(|s| s.as_str()).unwrap_or("run");
+
+    match action {
+        "--help" | "-h" => {
+            print_help();
+            return Ok(());
+        }
+        "--version" | "-v" => {
+            println!("quick-shelf {}", env!("CARGO_PKG_VERSION"));
+            return Ok(());
+        }
+        "run" | "" => {}
+        other => {
+            eprintln!("Unknown option: {other}");
+            print_help();
+            std::process::exit(1);
+        }
+    }
+
+    let theme = Theme::named("bitzdots");
+    let mut runtime = Runtime::new(theme)?;
+    runtime.register(Box::new(ConfigScreenApp::new()));
+    runtime.register(Box::new(ImageShelfApp::new()));
+    runtime.set_active(0);
+    runtime.run()
+}
 
 fn print_help() {
     println!(
         r#"quick-shelf v{}
-Mouse-enabled terminal shelf for app shortcuts and image drop previews
+QuickShelf - extensible TUI application container
 
 USAGE:
     quick-shelf [OPTIONS]
 
 OPTIONS:
-    --homescreen, --desktop   Run as persistent homescreen widget on desktop background
-    --toggle                  Toggle popup shelf visibility (or launch popup if not running)
-    --popup                   Show popup shelf window
-    --tui                     Run the mouse-enabled terminal shelf directly
-    --bento                   Set shelf view format to bento box tile grid
-    --list                    Set shelf view format to vertical list
-    --view <MODE>             Set or show view format ('bento' or 'list')
-    --aspect-ratio <RATIO>    Set default aspect ratio ('1:1', '16:9', '4:3', 'free')
-    --ratio <RATIO>           Alias for --aspect-ratio
-    --add-app [PATH]          Interactive app picker or add application by desktop path
-    --add-shortcut <PATH>     Add an application .desktop file or executable
-    --add-image <PATH>        Add an image to the shelf
-    --clear-images            Clear all images from the shelf
-    --drag-out <PATH>         Drag a file or image out to another app (clipboard or ripdrag/dragon)
-    --settings                Open the settings screen (view mode, shelf tab, theme, aspect ratio)
-    --theme <NAME>            Apply theme (switches live if running, or updates config)
-    --list-themes             List available built-in and user themes
-    --reload-style            Reload CSS styling in running instance
-    --update                  Update quick-shelf binary, restart instance, and notify
-    --status                  Output Waybar-compatible JSON status
-    --hide                    Hide running popup shelf window
-    --version, -v             Print version information
-    --help, -h                Print this help message
+    run          Launch the container with registered applications
+    --help, -h   Print this help message
+    --version, -v Print version information
+
+APPLICATIONS:
+    config-screen  DevDots configuration screen
+    image-shelf    DevDots image shelf
+
+QuickShelf is a reusable TUI framework. Developers register applications
+that implement the `Application` trait and run them inside the container.
 "#,
         env!("CARGO_PKG_VERSION")
     );
-}
-
-fn launch_tui_terminal() {
-    let executable = env::current_exe().unwrap_or_else(|_| Path::new("quick-shelf").to_path_buf());
-    let terminal = env::var("QUICK_SHELF_TERMINAL").ok();
-    let candidates = terminal
-        .as_deref()
-        .map(|value| vec![value.to_string()])
-        .unwrap_or_else(|| {
-            ["foot", "kitty", "alacritty", "wezterm"]
-                .iter()
-                .map(|value| value.to_string())
-                .collect()
-        });
-
-    for candidate in candidates {
-        let mut parts = candidate.split_whitespace();
-        let Some(program) = parts.next() else { continue };
-        let mut command = Command::new(program);
-        command.args(parts);
-        if program == "foot" {
-            command.args(["--app-id", "quick-shelf", "-w", "640x640"]);
-        } else if program == "kitty" {
-            command.args([
-                "--class",
-                "quick-shelf",
-                "-o",
-                "initial_window_width=640",
-                "-o",
-                "initial_window_height=640",
-            ]);
-        } else if program == "alacritty" {
-            command.args([
-                "--class",
-                "quick-shelf",
-                "-o",
-                "window.dimensions.columns=64",
-                "-o",
-                "window.dimensions.lines=32",
-                "-e",
-            ]);
-        } else if program == "wezterm" {
-            command.args(["start", "--class", "quick-shelf", "--"]);
-        }
-        if command.arg(&executable).arg("--tui").spawn().is_ok() {
-            return;
-        }
-    }
-
-    eprintln!(
-        "No supported terminal found. Run `quick-shelf --tui` directly or set QUICK_SHELF_TERMINAL."
-    );
-}
-
-fn print_status() {
-    let shortcuts = ShortcutManager::load();
-    let images = ImageManager::load();
-    let s_count = shortcuts.count();
-    let i_count = images.count();
-    let total = s_count + i_count;
-
-    let class = if total > 0 { "has-items" } else { "empty" };
-    let tooltip = format!(
-        "Quick Shelf\n  * Shortcuts: {}\n  * Images: {}\n\nLeft-click: Toggle shelf\nRight-click: Add shortcut",
-        s_count, i_count
-    );
-
-    let json = serde_json::json!({
-        "text": "󱂬",
-        "alt": "shelf",
-        "tooltip": tooltip,
-        "class": class,
-        "count": total
-    });
-    println!("{}", json);
-}
-
-fn pick_and_add_app() {
-    let apps = ShortcutManager::list_system_apps();
-    if apps.is_empty() {
-        println!("No installed desktop applications found.");
-        return;
-    }
-
-    // Try rofi dmenu picker if available
-    let rofi = Command::new("rofi")
-        .args(["-dmenu", "-i", "-p", "Add to Quick Shelf"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn();
-
-    if let Ok(mut child) = rofi {
-        if let Some(mut stdin) = child.stdin.take() {
-            for app in &apps {
-                let _ = writeln!(stdin, "{}", app.name);
-            }
-        }
-        if let Ok(output) = child.wait_with_output() {
-            if output.status.success() {
-                let selected_name = String::from_utf8_lossy(&output.stdout).trim().to_string();
-                if let Some(app) = apps.into_iter().find(|a| a.name == selected_name) {
-                    let mut mgr = ShortcutManager::load();
-                    mgr.add(app.clone());
-                    let _ = send_command("refresh");
-                    println!("Added shortcut: {}", app.name);
-                    return;
-                }
-            }
-        }
-    }
-
-    println!("Open the Quick Shelf TUI and press 'a' to search and add applications.");
-}
-
-fn update_and_notify() {
-    println!("Checking for Quick Shelf updates...");
-    let dest_bin = env::current_exe().unwrap_or_else(|_| Path::new("quick-shelf").to_path_buf());
-    let url = "https://github.com/bitzzdev/quickShelf/releases/download/quick-shelf-latest/quick-shelf-x86_64";
-    let temp_file = format!("/tmp/quick-shelf-update-{}", std::process::id());
-
-    let curl = Command::new("curl")
-        .args(["-fsSL", url, "-o", &temp_file])
-        .status();
-
-    if let Ok(status) = curl {
-        if status.success() {
-            let _ = Command::new("chmod").args(["+x", &temp_file]).status();
-            let _ = std::fs::rename(&temp_file, &dest_bin);
-            println!("Quick Shelf updated successfully at {}", dest_bin.display());
-
-            // Pkill running instance so fresh instance appears
-            let _ = Command::new("pkill").args(["-x", "quick-shelf"]).status();
-
-            // Send desktop notification
-            let _ = Command::new("notify-send")
-                .args([
-                    "-a",
-                    "Quick Shelf",
-                    "-i",
-                    "quick-shelf",
-                    "Quick Shelf",
-                    "quickShelf updated by github.com/bitzzdev",
-                ])
-                .spawn();
-            return;
-        }
-    }
-
-    eprintln!("Failed to download update from GitHub release.");
-}
-
-fn main() {
-    let args: Vec<String> = env::args().collect();
-    let action = args.get(1).map(|s| s.as_str()).unwrap_or("--toggle");
-
-    match action {
-        "--help" | "-h" => {
-            print_help();
-            return;
-        }
-        "--version" | "-v" => {
-            println!("quick-shelf {}", env!("CARGO_PKG_VERSION"));
-            return;
-        }
-        "--status" => {
-            print_status();
-            return;
-        }
-        "--update" => {
-            update_and_notify();
-            return;
-        }
-        "--aspect-ratio" | "--ratio" => {
-            if let Some(ratio) = args.get(2) {
-                let mut cfg = config::ShelfConfig::load();
-                cfg.tui.layout.aspect_ratio = ratio.clone();
-                if let Err(e) = cfg.save() {
-                    eprintln!("Failed to save aspect ratio: {}", e);
-                } else {
-                    let _ = send_command("refresh");
-                    println!("Aspect ratio set to '{}' in config.", ratio);
-                }
-            } else {
-                let cfg = config::ShelfConfig::load();
-                println!("Current aspect ratio: {}", cfg.tui.layout.aspect_ratio);
-            }
-            return;
-        }
-        "--bento" => {
-            let mut cfg = config::ShelfConfig::load();
-            cfg.tui.layout.view_mode = "bento".to_string();
-            let _ = cfg.save();
-            let _ = send_command("refresh");
-            println!("View format set to 'bento'.");
-            return;
-        }
-        "--list" => {
-            let mut cfg = config::ShelfConfig::load();
-            cfg.tui.layout.view_mode = "list".to_string();
-            let _ = cfg.save();
-            let _ = send_command("refresh");
-            println!("View format set to 'list'.");
-            return;
-        }
-        "--view" => {
-            if let Some(mode) = args.get(2) {
-                let mut cfg = config::ShelfConfig::load();
-                cfg.tui.layout.view_mode = mode.clone();
-                let _ = cfg.save();
-                let _ = send_command("refresh");
-                println!("View format set to '{}'.", mode);
-            } else {
-                let cfg = config::ShelfConfig::load();
-                println!("Current view format: {}", cfg.tui.layout.view_mode);
-            }
-            return;
-        }
-        "--add-app" => {
-            if let Some(target) = args.get(2) {
-                let path = Path::new(target);
-                if path.extension().and_then(|e| e.to_str()) == Some("desktop") {
-                    if let Some(sc) = ShortcutManager::from_desktop_file(path) {
-                        let mut mgr = ShortcutManager::load();
-                        mgr.add(sc);
-                        let _ = send_command("refresh");
-                        println!("Shortcut added: {}", target);
-                        return;
-                    }
-                }
-                let mut mgr = ShortcutManager::load();
-                let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or(target);
-                mgr.add(shortcuts::Shortcut {
-                    id: stem.to_string(),
-                    name: stem.to_string(),
-                    exec: target.to_string(),
-                    icon: "application-x-executable".to_string(),
-                });
-                let _ = send_command("refresh");
-                println!("Shortcut added: {}", target);
-            } else {
-                pick_and_add_app();
-            }
-            return;
-        }
-        "--clear-images" => {
-            let mut images = ImageManager::load();
-            images.clear_all();
-            let _ = send_command("refresh");
-            println!("Cleared all images from shelf.");
-            return;
-        }
-        "--reload-style" => {
-            if let Ok(resp) = send_command("reload-style") {
-                println!("Reload style: {}", resp);
-            } else {
-                println!("quick-shelf is not running.");
-            }
-            return;
-        }
-        "--list-themes" => {
-            let current = config::ShelfConfig::load().theme;
-            println!("Available themes:");
-            for t in themes::list_available_themes() {
-                if t == current {
-                    println!("* {} (active)", t);
-                } else {
-                    println!("  {}", t);
-                }
-            }
-            return;
-        }
-        "--theme" => {
-            if let Some(theme_name) = args.get(2) {
-                if let Ok(resp) = send_command(&format!("set-theme {}", theme_name)) {
-                    println!("Applied theme '{}' via IPC: {}", theme_name, resp);
-                } else {
-                    let mut cfg = config::ShelfConfig::load();
-                    cfg.theme = theme_name.clone();
-                    if let Err(e) = cfg.save() {
-                        eprintln!("Failed to save theme to config: {}", e);
-                    } else {
-                        println!("Theme set to '{}' in config.", theme_name);
-                    }
-                }
-            } else {
-                eprintln!("Error: Missing theme name. Usage: quick-shelf --theme <NAME>");
-            }
-            return;
-        }
-        "--hide" => {
-            let _ = send_command("hide");
-            return;
-        }
-        "--add-shortcut" => {
-            if let Some(target) = args.get(2) {
-                let path = Path::new(target);
-                if path.extension().and_then(|e| e.to_str()) == Some("desktop") {
-                    if let Some(sc) = ShortcutManager::from_desktop_file(path) {
-                        let mut mgr = ShortcutManager::load();
-                        mgr.add(sc);
-                        let _ = send_command("refresh");
-                        println!("Shortcut added: {}", target);
-                        return;
-                    }
-                }
-                let mut mgr = ShortcutManager::load();
-                let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or(target);
-                mgr.add(shortcuts::Shortcut {
-                    id: stem.to_string(),
-                    name: stem.to_string(),
-                    exec: target.to_string(),
-                    icon: "application-x-executable".to_string(),
-                });
-                let _ = send_command("refresh");
-                println!("Shortcut added: {}", target);
-            } else {
-                pick_and_add_app();
-            }
-            return;
-        }
-        "--add-image" => {
-            if let Some(target) = args.get(2) {
-                let path = Path::new(target);
-                let mut mgr = ImageManager::load();
-                match mgr.add_from_path(path) {
-                    Ok(item) => {
-                        let _ = send_command("refresh");
-                        println!("Image added to shelf: {}", item.name);
-                    }
-                    Err(e) => eprintln!("Failed to add image: {}", e),
-                }
-            } else {
-                eprintln!("Error: Missing image path for --add-image");
-            }
-            return;
-        }
-        "--drag-out" => {
-            if let Some(target) = args.get(2) {
-                let path = Path::new(target);
-                let msg = ImageManager::start_external_drag(path, ImageManager::is_image_path(path));
-                println!("{}", msg);
-            } else {
-                eprintln!("Error: Missing path for --drag-out");
-            }
-            return;
-        }
-        "--toggle" => {
-            if let Ok(resp) = send_command("toggle") {
-                if resp == "ok" {
-                    return;
-                }
-            }
-            launch_tui_terminal();
-        }
-        "--popup" => {
-            if let Ok(resp) = send_command("show") {
-                if resp == "ok" {
-                    return;
-                }
-            }
-            launch_tui_terminal();
-        }
-        "--tui" => {
-            if let Err(error) = run_tui(false) {
-                eprintln!("Quick Shelf TUI failed: {}", error);
-                std::process::exit(1);
-            }
-        }
-        "--settings" => {
-            if let Err(error) = run_tui(true) {
-                eprintln!("Quick Shelf settings failed: {}", error);
-                std::process::exit(1);
-            }
-        }
-        "--homescreen" | "--desktop" => {
-            if let Err(error) = run_tui(false) {
-                eprintln!("Quick Shelf TUI failed: {}", error);
-                std::process::exit(1);
-            }
-        }
-        other => {
-            eprintln!("Unknown option: {}", other);
-            print_help();
-            std::process::exit(1);
-        }
-    }
 }

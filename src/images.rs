@@ -1,5 +1,5 @@
 use crate::config::{images_dir, images_file};
-use gdk_pixbuf::Pixbuf;
+use image::imageops::FilterType;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::Path;
@@ -91,11 +91,8 @@ impl ImageManager {
         fs::copy(source_path, &dest_path)?;
 
         let size_bytes = fs::metadata(&dest_path).map(|m| m.len()).unwrap_or(0);
-        let (width, height) = match Pixbuf::file_info(&dest_path) {
-            Some((info, w, h)) => {
-                let _ = info;
-                (w, h)
-            }
+        let (width, height) = match image_dimensions(&dest_path) {
+            Some((w, h)) => (w as i32, h as i32),
             None => (0, 0),
         };
 
@@ -197,59 +194,56 @@ impl ImageManager {
         "Copied to clipboard (Ctrl+V into any app; install ripdrag or dragon for direct drag)".to_string()
     }
 
+    /// Generate a half-block thumbnail for terminal display using `image`.
     pub fn generate_halfblock_thumbnail(
         path: &Path,
         cols: u16,
         rows: u16,
     ) -> Vec<Vec<(char, ratatui::style::Color, ratatui::style::Color)>> {
-        let px_w = cols as i32;
-        let px_h = (rows * 2) as i32;
-        let Ok(pixbuf) = Pixbuf::from_file_at_scale(path, px_w, px_h, false) else {
-            return Vec::new();
-        };
-        let w = pixbuf.width() as usize;
-        let h = pixbuf.height() as usize;
-        let rowstride = pixbuf.rowstride() as usize;
-        let n_channels = pixbuf.n_channels() as usize;
-        let bytes = pixbuf.read_pixel_bytes();
-        let data: &[u8] = bytes.as_ref();
+        let mut result = Vec::new();
 
-        let mut result = Vec::with_capacity(rows as usize);
-        for row in 0..rows as usize {
-            let mut line = Vec::with_capacity(cols as usize);
-            let y_top = row * 2;
-            let y_bot = y_top + 1;
-            for col in 0..cols as usize {
-                let (r_t, g_t, b_t) = if col < w && y_top < h {
-                    let offset = y_top * rowstride + col * n_channels;
-                    if offset + 2 < data.len() {
-                        (data[offset], data[offset + 1], data[offset + 2])
-                    } else {
-                        (0, 0, 0)
-                    }
+        let img = match image::ImageReader::open(path) {
+            Ok(reader) => match reader.decode() {
+                Ok(img) => img,
+                Err(_) => return result,
+            },
+            Err(_) => return result,
+        };
+
+        // Each terminal cell shows two pixel rows (top/bottom half-blocks).
+        let target_width = cols as u32;
+        let target_height = (rows * 2) as u32;
+        let resized = img.resize_exact(target_width, target_height, FilterType::Triangle);
+        let rgb = resized.to_rgb8();
+        let (width, height) = rgb.dimensions();
+
+        for y in (0..height).step_by(2) {
+            let mut line = Vec::with_capacity(width as usize);
+            for x in 0..width {
+                let top = rgb.get_pixel(x, y);
+                let bottom = if y + 1 < height {
+                    rgb.get_pixel(x, y + 1)
                 } else {
-                    (0, 0, 0)
+                    top
                 };
-                let (r_b, g_b, b_b) = if col < w && y_bot < h {
-                    let offset = y_bot * rowstride + col * n_channels;
-                    if offset + 2 < data.len() {
-                        (data[offset], data[offset + 1], data[offset + 2])
-                    } else {
-                        (0, 0, 0)
-                    }
-                } else {
-                    (0, 0, 0)
-                };
-                line.push((
-                    '▀',
-                    ratatui::style::Color::Rgb(r_t, g_t, b_t),
-                    ratatui::style::Color::Rgb(r_b, g_b, b_b),
-                ));
+                let top_color = ratatui::style::Color::Rgb(top[0], top[1], top[2]);
+                let bottom_color = ratatui::style::Color::Rgb(bottom[0], bottom[1], bottom[2]);
+                // Lower half block (▄): top pixel as foreground, bottom as background.
+                line.push(('▄', top_color, bottom_color));
             }
             result.push(line);
         }
+
         result
     }
+}
+
+/// Read image dimensions without fully decoding the pixel data.
+fn image_dimensions(path: &Path) -> Option<(u32, u32)> {
+    image::ImageReader::open(path)
+        .ok()?
+        .into_dimensions()
+        .ok()
 }
 
 fn sanitize_filename(name: &str) -> String {
