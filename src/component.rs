@@ -52,6 +52,10 @@ pub trait Component: std::any::Any + Send + Sync {
         }
     }
 
+    /// Move within a composite, returning false at its traversal boundary.
+    fn traverse(&mut self, _reverse: bool) -> bool {
+        false
+    }
     fn pointer_leave(&mut self) {}
 
     /// Called when the component gains focus.
@@ -223,6 +227,17 @@ impl Container {
     }
 
     pub fn handle_key(&mut self, key: KeyEvent) -> bool {
+        if matches!(key, KeyEvent::Tab | KeyEvent::BackTab) {
+            let reverse = key == KeyEvent::BackTab;
+            if !self.traverse(reverse) {
+                if reverse {
+                    self.focus_previous()
+                } else {
+                    self.focus_next()
+                }
+            }
+            return true;
+        }
         if let Some(child) = self.focused_child_mut() {
             if child.handle_key(key) {
                 return true;
@@ -315,10 +330,46 @@ impl Component for Container {
         Container::handle_mouse(self, event)
     }
 
-    fn focusable(&self) -> bool {
-        true
+    fn traverse(&mut self, reverse: bool) -> bool {
+        let Some(i) = self.focus_index else {
+            return false;
+        };
+        if self.children[i].traverse(reverse) {
+            return true;
+        }
+        let next = if reverse {
+            (0..i).rev().find(|n| self.children[*n].focusable())
+        } else {
+            ((i + 1)..self.children.len()).find(|n| self.children[*n].focusable())
+        };
+        if let Some(next) = next {
+            self.children[i].blur();
+            self.focus_index = Some(next);
+            self.children[next].focus();
+            true
+        } else {
+            false
+        }
     }
-
+    fn focus(&mut self) {
+        if let Some(i) = self.focus_index {
+            self.children[i].focus();
+        }
+    }
+    fn blur(&mut self) {
+        if let Some(i) = self.focus_index {
+            self.children[i].blur();
+        }
+        self.focus_index = self.children.iter().position(|c| c.focusable());
+    }
+    fn focusable(&self) -> bool {
+        self.children.iter().any(|c| c.focusable())
+    }
+    fn pointer_leave(&mut self) {
+        for child in &mut self.children {
+            child.pointer_leave();
+        }
+    }
     fn as_any(&self) -> &dyn Any {
         self
     }
@@ -329,69 +380,62 @@ impl Component for Container {
 }
 
 /// A plain layout element (div) that groups children without a border.
-pub struct Div {
-    pub name: &'static str,
-    pub layout: Layout,
-    pub padding: Padding,
-    pub children: Vec<Box<dyn Component>>,
-}
-
+pub struct Div(Container);
 impl Div {
     pub fn vertical(name: &'static str) -> Self {
-        Self {
-            name,
-            layout: Layout::vertical(vec![]),
-            padding: Padding::default(),
-            children: Vec::new(),
-        }
+        Self(Container::vertical(name))
     }
-
     pub fn horizontal(name: &'static str) -> Self {
-        Self {
-            name,
-            layout: Layout::horizontal(vec![]),
-            padding: Padding::default(),
-            children: Vec::new(),
-        }
+        Self(Container::horizontal(name))
     }
-
-    pub fn add_child(&mut self, child: Box<dyn Component>) {
-        self.children.push(child);
-    }
-
     pub fn layout(mut self, layout: Layout) -> Self {
-        self.layout = layout;
+        self.0.layout = layout;
         self
     }
-
-    pub fn padding(mut self, pad: Padding) -> Self {
-        self.padding = pad;
+    pub fn padding(mut self, padding: Padding) -> Self {
+        self.0.padding = padding;
         self
-    }
-
-    pub fn render(&mut self, frame: &mut Frame, area: Rect, theme: &Theme) {
-        let padded = crate::layout::pad_rect(area, self.padding);
-        let areas = self.layout.split(padded);
-        for (i, child) in self.children.iter_mut().enumerate() {
-            let child_area = areas.get(i).copied().unwrap_or(Rect::default());
-            child.render(frame, child_area, theme);
-        }
     }
 }
-
+impl std::ops::Deref for Div {
+    type Target = Container;
+    fn deref(&self) -> &Container {
+        &self.0
+    }
+}
+impl std::ops::DerefMut for Div {
+    fn deref_mut(&mut self) -> &mut Container {
+        &mut self.0
+    }
+}
 impl Component for Div {
     fn name(&self) -> &'static str {
-        self.name
+        self.0.name
     }
-
-    fn render(&mut self, frame: &mut Frame, area: Rect, theme: &Theme) {
-        Div::render(self, frame, area, theme);
+    fn render(&mut self, f: &mut Frame, area: Rect, theme: &Theme) {
+        self.0.render(f, area, theme)
     }
-
+    fn handle_key(&mut self, key: KeyEvent) -> bool {
+        self.0.handle_key(key)
+    }
+    fn handle_mouse(&mut self, event: MouseEvent) -> bool {
+        self.0.handle_mouse(event)
+    }
+    fn focusable(&self) -> bool {
+        self.0.focusable()
+    }
+    fn focus(&mut self) {
+        self.0.focus();
+    }
+    fn blur(&mut self) {
+        self.0.blur();
+    }
+    fn traverse(&mut self, reverse: bool) -> bool {
+        self.0.traverse(reverse)
+    }
     fn as_any(&self) -> &dyn Any {
         self
     }
-
     fn as_any_mut(&mut self) -> &mut dyn Any {
         self
     }
@@ -1078,6 +1122,21 @@ impl Component for Panel {
         Panel::handle_mouse(self, event)
     }
 
+    fn focusable(&self) -> bool {
+        self.content.focusable()
+    }
+    fn traverse(&mut self, reverse: bool) -> bool {
+        self.content.traverse(reverse)
+    }
+    fn focus(&mut self) {
+        self.content.focus();
+    }
+    fn blur(&mut self) {
+        self.content.blur();
+    }
+    fn pointer_leave(&mut self) {
+        self.content.pointer_leave();
+    }
     fn as_any(&self) -> &dyn Any {
         self
     }

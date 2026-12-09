@@ -65,6 +65,14 @@ struct Node {
     #[serde(default)]
     padding: u16,
     #[serde(default)]
+    margin: u16,
+    #[serde(default)]
+    align: Option<String>,
+    #[serde(default)]
+    foreground: Option<String>,
+    #[serde(default)]
+    background: Option<String>,
+    #[serde(default)]
     items: Vec<String>,
     #[serde(default)]
     on: BTreeMap<String, String>,
@@ -331,6 +339,16 @@ impl DocumentApp {
     }
 }
 fn validate(node: &Node, actions: &BTreeMap<String, Action>) -> Result<()> {
+    if let Some(align) = &node.align {
+        if !["left", "center", "right"].contains(&align.as_str()) {
+            bail!("unknown alignment {align}");
+        }
+    }
+    for color in node.foreground.iter().chain(node.background.iter()) {
+        if color.parse::<ratatui::style::Color>().is_err() {
+            bail!("invalid color {color}");
+        }
+    }
     for (event, name) in &node.on {
         if ![
             "click",
@@ -366,7 +384,13 @@ fn build(node: &Node, leaves: &mut Vec<Leaf>) {
             }
             return;
         }
-        Kind::Label => Widget::Label(Text::new("label", &node.text)),
+        Kind::Label => Widget::Label(Text::new("label", &node.text).alignment(
+            match node.align.as_deref() {
+                Some("right") => crate::Alignment::Right,
+                Some("center") => crate::Alignment::Center,
+                _ => crate::Alignment::Left,
+            },
+        )),
         Kind::Button => Widget::Press(Button::new("button", &node.text, || {})),
         Kind::Image => Widget::Picture(ImageContainer::new()),
         Kind::List => Widget::Choices(List::new("list", node.items.clone())),
@@ -390,7 +414,15 @@ struct View<'a> {
 }
 impl View<'_> {
     fn draw(&mut self, node: &Node, f: &mut Frame, area: Rect) {
-        let mut area = area;
+        let mut area = crate::layout::pad_rect(area, Padding::uniform(node.margin));
+        let mut style = Style::default();
+        if let Some(color) = node.foreground.as_ref().and_then(|c| c.parse().ok()) {
+            style = style.fg(color);
+        }
+        if let Some(color) = node.background.as_ref().and_then(|c| c.parse().ok()) {
+            style = style.bg(color);
+        }
+        f.render_widget(Block::default().style(style), area);
         if matches!(node.kind, Kind::Panel) {
             let block = Block::bordered().title(node.text.as_str());
             let inner = block.inner(area);
@@ -512,6 +544,8 @@ impl Application for DocumentApp {
     fn handle_key(&mut self, k: KeyEvent) -> bool {
         let name = match k {
             KeyEvent::Ctrl(c) => format!("ctrl-{c}"),
+            KeyEvent::F(n) => format!("f{n}"),
+            KeyEvent::Alt(c) => format!("alt-{c}"),
             KeyEvent::Char(c) => c.to_string(),
             _ => format!("{k:?}").to_lowercase(),
         };

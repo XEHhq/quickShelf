@@ -318,6 +318,37 @@ mod tests {
     }
 
     #[test]
+    fn renderers_handle_resize_and_missing_files() {
+        use ratatui::{backend::TestBackend, Terminal};
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("sample.png");
+        image::RgbImage::from_pixel(16, 16, image::Rgb([200, 40, 20]))
+            .save(&path)
+            .unwrap();
+        for protocol in [
+            ImageProtocol::None,
+            ImageProtocol::HalfBlock,
+            ImageProtocol::ITerm2,
+            ImageProtocol::Sixel,
+            ImageProtocol::Kitty,
+        ] {
+            let mut renderer = ProtocolRenderer::new(protocol);
+            let mut terminal = Terminal::new(TestBackend::new(30, 10)).unwrap();
+            for width in [8, 16] {
+                terminal
+                    .draw(|frame| {
+                        renderer.render(&path, ratatui::layout::Rect::new(0, 0, width, 8), frame)
+                    })
+                    .unwrap();
+                assert!(terminal.backend().buffer().content.iter().any(|cell| cell.symbol()!=" " || cell.bg!=ratatui::style::Color::Reset),"{protocol:?}");
+            }
+            terminal
+                .draw(|frame| renderer.render(&dir.path().join("missing"), frame.area(), frame))
+                .unwrap();
+        }
+    }
+
+    #[test]
     fn image_protocol_names() {
         assert_eq!(ImageProtocol::None.name(), "none");
         assert_eq!(ImageProtocol::HalfBlock.name(), "halfblock");

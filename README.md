@@ -37,7 +37,7 @@ An application declares a file-safe unique `name`, a `start` screen, and a map o
 }
 ```
 
-Rows split horizontally. Columns and bordered panels stack vertically. Children with a fixed `size` receive terminal cells, and the remaining children share free space. Each node accepts inner `padding`. Nest containers to add outer spacing or position controls. Layout runs again on resize. Hit testing uses the same rectangles as rendering.
+Rows split horizontally. Columns and bordered panels stack vertically. Children with a fixed `size` receive terminal cells, and the remaining children share free space. Each node accepts inner `padding`, outer `margin`, and optional `foreground` and `background` colors (for example `#b48ead`). Labels accept `align` values left, center or right. Nest containers to add outer spacing or position controls. Layout runs again on resize. Hit testing uses the same rectangles as rendering.
 
 A label shows `text` or a string state variable named by `bind`. Inputs edit a bound string. Lists expose the selected value through `bind` and take an `items` array. For dynamic collections an action may return a JSON-encoded array in the state variable `<bind>.items`. An image node previews its bound path relative to the application file. Visible controls accept named bindings in `on` for click, right_click, hover, focus, blur, enter and change. Enter defaults to click. Radio-style choices can be built from lists.
 

@@ -7,9 +7,12 @@
 use crate::event::{Event, KeyEvent, MouseEvent};
 use crate::theme::Theme;
 use crossterm::{
-    event::{self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture, Event as CEvent},
+    event::{
+        self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
+        Event as CEvent,
+    },
     execute,
-    terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
+    terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
 };
 use ratatui::{
     backend::CrosstermBackend,
@@ -26,6 +29,7 @@ use std::io::{self, Stdout};
 pub struct Renderer {
     terminal: Terminal<CrosstermBackend<Stdout>>,
     theme: Theme,
+    initialized: bool,
 }
 
 impl Renderer {
@@ -34,24 +38,37 @@ impl Renderer {
         let stdout = io::stdout();
         let backend = CrosstermBackend::new(stdout);
         let terminal = Terminal::new(backend)?;
-        Ok(Self { terminal, theme })
+        Ok(Self {
+            terminal,
+            theme,
+            initialized: false,
+        })
     }
 
     /// Initialize the terminal (alternate screen, mouse, bracketed paste).
     pub fn init(&mut self) -> io::Result<()> {
+        self.init_with_options(true, true)
+    }
+
+    pub fn init_with_options(&mut self, mouse: bool, paste: bool) -> io::Result<()> {
         enable_raw_mode()?;
-        execute!(
-            self.terminal.backend_mut(),
-            EnterAlternateScreen,
-            EnableMouseCapture,
-            EnableBracketedPaste
-        )?;
+        self.initialized = true;
+        execute!(self.terminal.backend_mut(), EnterAlternateScreen)?;
+        if mouse {
+            execute!(self.terminal.backend_mut(), EnableMouseCapture)?;
+        }
+        if paste {
+            execute!(self.terminal.backend_mut(), EnableBracketedPaste)?;
+        }
         self.terminal.hide_cursor()?;
         Ok(())
     }
 
     /// Clean up and restore the terminal.
     pub fn cleanup(&mut self) -> io::Result<()> {
+        if !self.initialized {
+            return Ok(());
+        }
         execute!(
             self.terminal.backend_mut(),
             LeaveAlternateScreen,
@@ -60,6 +77,7 @@ impl Renderer {
         )?;
         disable_raw_mode()?;
         self.terminal.show_cursor()?;
+        self.initialized = false;
         Ok(())
     }
 
@@ -107,7 +125,10 @@ impl Renderer {
             .border_style(Style::default().fg(theme.accent))
             .style(Style::default().bg(theme.background).fg(theme.foreground));
         frame.render_widget(block, rect);
-        let inner = rect.inner(ratatui::layout::Margin { vertical: 1, horizontal: 1 });
+        let inner = rect.inner(ratatui::layout::Margin {
+            vertical: 1,
+            horizontal: 1,
+        });
         let para = Paragraph::new(Span::styled(message, Style::default().fg(theme.foreground)))
             .alignment(ratatui::layout::Alignment::Center)
             .wrap(Wrap { trim: true });
@@ -154,7 +175,10 @@ pub fn poll_event(timeout: std::time::Duration) -> io::Result<Option<Event>> {
                 }
             }
             CEvent::Mouse(mouse) => Ok(Some(Event::Mouse(MouseEvent::from_crossterm(mouse)))),
-            CEvent::Resize(w, h) => Ok(Some(Event::Resize { width: w, height: h })),
+            CEvent::Resize(w, h) => Ok(Some(Event::Resize {
+                width: w,
+                height: h,
+            })),
             CEvent::Paste(text) => Ok(Some(Event::Paste(text))),
             _ => Ok(None),
         }

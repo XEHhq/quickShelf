@@ -8,7 +8,6 @@ use crate::app::{AppRegistry, Application};
 use crate::event::Event;
 use crate::renderer::{poll_event, Renderer};
 use crate::theme::Theme;
-use ratatui::layout::Rect;
 use std::io;
 use std::time::Duration;
 
@@ -97,7 +96,8 @@ impl Runtime {
 
     /// Initialize the terminal and the active application.
     pub fn start(&mut self) -> io::Result<()> {
-        self.renderer.init()?;
+        self.renderer
+            .init_with_options(self.config.mouse, self.config.bracketed_paste)?;
         self.running = true;
         if self.registry.active_index().is_none() {
             self.registry.set_active(0);
