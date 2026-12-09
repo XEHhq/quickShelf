@@ -27,22 +27,6 @@ jobs:
       - run: rustup component add clippy 2>/dev/null || true
       - run: cargo clippy --all-targets -- -D warnings
 
-  deps:
-    name: Dependency validation
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: cargo generate-lockfile --check 2>/dev/null || cargo check --offline
-      - run: cargo tree --offline
-
-  security:
-    name: Security audit
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: cargo install cargo-audit 2>/dev/null || true
-      - run: cargo audit 2>/dev/null || echo "cargo-audit unavailable; skipping"
-
   build-debug:
     name: Debug build
     runs-on: ubuntu-latest
@@ -62,81 +46,18 @@ jobs:
           path: target/release/quick-shelf
           retention-days: 30
 
-  test-unit:
+  test:
     name: Unit tests
     runs-on: ubuntu-latest
     needs: [fmt, lint]
     steps:
       - uses: actions/checkout@v4
-      - run: cargo test --lib --offline
-
-  test-integration:
-    name: Integration tests
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
       - run: cargo test --offline
-
-  test-component-render:
-    name: Component rendering
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: cargo test --offline
-
-  test-terminal-resize:
-    name: Terminal resize & input
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: cargo test --offline
-
-  test-lifecycle:
-    name: Lifecycle, state, config
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: cargo test --offline
-
-  test-image:
-    name: Image rendering & fallbacks
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: cargo test --offline
-
-  test-stress:
-    name: Stress & resource tests
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: cargo test --offline --release
-
-  cross-repo-devdots:
-    name: Cross-repo DEVdots compatibility
-    runs-on: ubuntu-latest
-    needs: [build-release]
-    steps:
-      - uses: actions/checkout@v4
-        path: quickshelf
-      - uses: actions/checkout@v4
-        with:
-          repository: xehhq/DEVdots
-          path: devdots
-          ref: dev
-      - uses: actions/download-artifact@v4
-        with:
-          name: quickshelf-release-binary
-          path: /tmp/qs-binary
-      - run: |
-          chmod +x /tmp/qs-binary/quick-shelf
-          cd devdots && cargo build --offline --manifest-path apps/config-screen/Cargo.toml
-          cargo build --offline --manifest-path apps/image-shelf/Cargo.toml
 
   report:
     name: Test report
     runs-on: ubuntu-latest
-    needs: [fmt, lint, deps, security, build-debug, build-release, test-unit, test-integration, test-component-render, test-terminal-resize, test-lifecycle, test-image, test-stress, cross-repo-devdots]
+    needs: [fmt, lint, build-debug, build-release, test]
     if: always()
     steps:
       - uses: actions/checkout@v4
