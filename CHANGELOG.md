@@ -35,6 +35,10 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 - Added sample theme stylesheets in `themes/` directory for dotfile sharing.
 - Added repository description and metadata in Cargo manifest.
 - Added unit tests for desktop entry parsing, exec argument sanitation, and image format detection.
+- Added tab-based shelves: press `Tab` (or `1`/`2`/`3`) to switch between the All, Apps, and Images shelves, stored in `tui.layout.active_view`.
+- Added a settings screen (press `,` in the TUI, or run `quick-shelf --settings`) to change view mode, shelf tab, theme, and aspect ratio without editing config files directly.
+- Added `--drag-out <PATH>` to drag a file or image out to another app, and `--settings` to open the settings screen from the command line.
+- Fixed external image drag-out to verify the source file exists before copying to clipboard and to report a clear fallback message.
 
 ### Changed
 - Updated repository license to Quick Shelf Source License and Non-Commercial Agreement with mandatory attribution, no relicensing, and commercial authorization requirements.

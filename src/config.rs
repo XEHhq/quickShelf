@@ -69,6 +69,8 @@ pub struct TuiLayout {
     pub aspect_ratio: String,
     #[serde(default = "default_view_mode")]
     pub view_mode: String,
+    #[serde(default = "default_active_view")]
+    pub active_view: String,
 }
 
 fn default_accent() -> String { "#d46478".to_string() }
@@ -98,6 +100,7 @@ fn default_show_footer() -> bool { true }
 fn default_show_details() -> bool { true }
 fn default_aspect_ratio() -> String { "1:1".to_string() }
 fn default_view_mode() -> String { "bento".to_string() }
+fn default_active_view() -> String { "both".to_string() }
 
 impl Default for TuiStyle {
     fn default() -> Self {
@@ -131,12 +134,13 @@ impl Default for TuiLayout {
             show_details: default_show_details(),
             aspect_ratio: default_aspect_ratio(),
             view_mode: default_view_mode(),
+            active_view: default_active_view(),
         }
     }
 }
 
 fn default_theme() -> String {
-    "bitzdots".to_string()
+    "default".to_string()
 }
 
 impl Default for ShelfConfig {
@@ -157,8 +161,10 @@ impl Default for ShelfConfig {
     }
 }
 
+/// XDG config directory for QuickShelf (`~/.config/quick/shelf`).
 pub fn config_dir() -> PathBuf {
-    let p = glib::user_config_dir().join("quick").join("shelf");
+    let base = dirs::config_dir().unwrap_or_else(|| std::env::temp_dir());
+    let p = base.join("quick").join("shelf");
     let _ = fs::create_dir_all(&p);
     migrate_legacy_config(&p);
     p
@@ -169,7 +175,7 @@ fn migrate_legacy_config(target: &PathBuf) {
         return;
     }
 
-    let config_root = glib::user_config_dir();
+    let config_root = dirs::config_dir().unwrap_or_else(|| std::env::temp_dir());
     for legacy in [config_root.join("qshelf"), config_root.join("quick-shelf")] {
         if !legacy.is_dir() {
             continue;
@@ -197,8 +203,10 @@ fn migrate_legacy_config(target: &PathBuf) {
     }
 }
 
+/// XDG data directory for QuickShelf (`~/.local/share/quick-shelf`).
 pub fn data_dir() -> PathBuf {
-    let p = glib::user_data_dir().join("quick-shelf");
+    let base = dirs::data_dir().unwrap_or_else(|| std::env::temp_dir());
+    let p = base.join("quick-shelf");
     let _ = fs::create_dir_all(&p);
     p
 }
@@ -235,11 +243,12 @@ pub fn themes_dir() -> PathBuf {
     p
 }
 
+/// IPC socket path (`$XDG_RUNTIME_DIR/quick-shelf.sock` or `/tmp/...`).
 pub fn ipc_socket_path() -> PathBuf {
     if let Ok(runtime_dir) = std::env::var("XDG_RUNTIME_DIR") {
         PathBuf::from(runtime_dir).join("quick-shelf.sock")
     } else {
-        let user = glib::user_name().to_string_lossy().to_string();
+        let user = std::env::var("USER").unwrap_or_else(|_| "user".to_string());
         PathBuf::from(format!("/tmp/quick-shelf-{}.sock", user))
     }
 }

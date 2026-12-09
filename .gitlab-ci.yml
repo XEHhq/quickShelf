@@ -1,0 +1,19 @@
+workflow:
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "dev"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+
+linux-binary:
+  image: rust:slim-bookworm
+  script:
+    - cargo test --locked
+    - cargo build --release --locked
+    - mkdir dist
+    - cp target/release/quick-shelf dist/quick-shelf-x86_64
+    - cd dist
+    - sha256sum quick-shelf-x86_64 > quick-shelf-x86_64.sha256
+    - echo "$CI_COMMIT_SHA" > commit.txt
+  artifacts:
+    name: quick-shelf-linux-x86_64-$CI_COMMIT_SHORT_SHA
+    paths:
+      - dist/

@@ -1,11 +1,13 @@
 [package]
 name = "quick-shelf"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
-description = "Mouse-enabled terminal shelf for application shortcuts and image drop previews"
-authors = ["bitzzdev"]
+description = "QuickShelf - extensible TUI application container and UI framework"
+authors = ["XEHhq"]
 license = "LicenseRef-QuickShelf-Custom"
-repository = "https://github.com/XEHhq/quickshelf"
+repository = "https://github.com/XEHhq/quickShelf"
+
+[workspace]
 
 [lib]
 name = "quick_shelf"
@@ -16,24 +18,16 @@ name = "quick-shelf"
 path = "src/main.rs"
 
 [dependencies]
-glib = "0.18"
-gdk-pixbuf = "0.18"
 ratatui = "0.29"
 crossterm = { version = "0.28", features = ["bracketed-paste"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-open = "5.3"
-toml = "0.8"
 dirs = "5.0"
-
-# Optional GTK UI dependencies
-gtk = { version = "0.18", features = ["v3_24"], optional = true }
-gdk = { version = "0.18", optional = true }
-gtk-layer-shell = { version = "0.7", optional = true }
-
-[features]
-default = ["gtk-ui"]
-gtk-ui = ["gtk", "gdk", "gtk-layer-shell"]
+image = "0.25"
+open = "5.3"
+anyhow = "1.0"
+tempfile = "3"
+ratatui-image = { version = "=8.0.1", default-features = false, features = ["crossterm"] }
 
 [profile.release]
 opt-level = 3
