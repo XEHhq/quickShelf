@@ -130,7 +130,6 @@ jobs:
           path: /tmp/qs-binary
       - run: |
           chmod +x /tmp/qs-binary/quick-shelf
-          /tmp/qs-binary/quick-shelf --version || true
           cd devdots && cargo build --offline --manifest-path apps/config-screen/Cargo.toml
           cargo build --offline --manifest-path apps/image-shelf/Cargo.toml
 
@@ -141,5 +140,4 @@ jobs:
     if: always()
     steps:
       - uses: actions/checkout@v4
-      - run: echo "CI report: all mandatory checks completed for ${{ github.ref }}"
-
+      - run: echo "CI report complete"
