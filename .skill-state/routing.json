@@ -1,0 +1,29 @@
+{
+  "task": "QuickShelf TUI framework overhaul + DEVdots integration",
+  "skills_use": [
+    "agent-self-awareness",
+    "skill-router",
+    "human-writing",
+    "documentation",
+    "code-review",
+    "skill-recall",
+    "ci-watch",
+    "cli-cicd-test",
+    "context-rich-commits",
+    "workspace-rules",
+    "stack-rules",
+    "testing-strategy",
+    "error-docs-lookup",
+    "systematic-issue-sweep",
+    "ponytail"
+  ],
+  "skills_skip": [
+    "android-app-dev","minecraft-fabric-mod","iris-shaderpack-dev","threejs-awwwards-site",
+    "website-layout-replicator","google-seo-skill","modrinth-rules","base-package-tracker",
+    "bento-terminal-orchestration","parallel-agent-orchestration","skill-creator",
+    "production-ready","deploy-checklist","incident-response","architecture","system-design",
+    "deep-research","issue-research","context-search","credential-safety","standup","ponytail-audit",
+    "ponytail-debt","ponytail-gain","ponytail-help","debug-and-fix","error-docs-lookup","testing-strategy"
+  ],
+  "note": "network blocked: cannot fetch github.com/bitzzzdev/skills.git; using installed local skills"
+}
