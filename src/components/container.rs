@@ -2,13 +2,12 @@
 
 use crate::component::{Component, ComponentId, EventOutcome};
 use crate::event::Event;
-use crate::layout::{Alignment, BoxModel, Rect};
+use crate::layout::{BoxModel, Rect};
 use crate::state::AppState;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Borders, Paragraph};
+use ratatui::widgets::{Block, Borders};
 use ratatui::Frame;
-use crate::renderer::TerminalBackend;
 
 pub struct Container {
     pub id: ComponentId,

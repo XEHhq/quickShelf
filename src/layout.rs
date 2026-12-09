@@ -68,7 +68,7 @@ impl Layout {
     }
 
     pub fn split(&self, area: Rect) -> Vec<Rect> {
-        let mut builder = ratatui::layout::Layout::default()
+        let builder = ratatui::layout::Layout::default()
             .direction(self.direction)
             .constraints(self.constraints.clone());
         builder.split(area).to_vec()

@@ -5,9 +5,8 @@ use crate::event::Event;
 use crate::layout::{Alignment, BoxModel, Rect};
 use crate::state::AppState;
 use ratatui::style::{Color, Modifier, Style};
-use ratatui::widgets::{Block, Borders, Paragraph};
+use ratatui::widgets::{Block, Paragraph};
 use ratatui::Frame;
-use crate::renderer::TerminalBackend;
 
 pub struct Div {
     pub id: ComponentId,

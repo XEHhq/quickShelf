@@ -4,12 +4,11 @@
 //! start, restores the terminal on stop, drives the draw loop and polls input
 //! events, converting them into QuickShelf `Event` values.
 
-use crate::event::{Event, EventChannel, KeyCodeEvent, KeyEventCode, KeyModifiers, MouseButton, MouseCodeEvent};
+use crate::event::{Event, KeyCodeEvent, MouseCodeEvent};
 use crate::layout::Rect;
 use crossterm::{
-    execute,
     terminal::{self, EnterAlternateScreen, LeaveAlternateScreen},
-    event::{self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture, KeyEvent, KeyEventKind, MouseEvent, MouseEventKind},
+    event::{self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture, KeyEventKind},
     ExecutableCommand,
 };
 use ratatui::{backend::CrosstermBackend, Frame, Terminal};

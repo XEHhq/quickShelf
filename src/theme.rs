@@ -4,7 +4,6 @@
 //! default theme and can load additional themes from TOML/CSS-like files
 //! provided by applications (never hardcoded to a specific deployment).
 
-use crate::layout::Rect;
 use ratatui::style::Color;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -82,7 +81,6 @@ pub fn load_theme_from_file(path: &std::path::Path) -> io::Result<Theme> {
 }
 
 use std::io;
-use std::path::Path;
 
 #[cfg(test)]
 mod tests {

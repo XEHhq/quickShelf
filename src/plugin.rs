@@ -4,10 +4,8 @@
 //! hooks into the application lifecycle (start, event, render, stop) and can
 //! drive custom screens, actions, or integrations.
 
-use crate::app::App;
 use crate::event::Event;
 use crate::layout::Rect;
-use crate::renderer::TerminalBackend;
 use ratatui::Frame;
 use std::io;
 

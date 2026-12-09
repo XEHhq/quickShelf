@@ -5,9 +5,8 @@
 //! `onScroll` and `onKeyPress`. The application loop dispatches events to the
 //! focused component, then to all registered handlers.
 
-use crossterm::event::{KeyEvent, MouseEvent};
+use crossterm::event::KeyEvent;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, Sender};
 
 /// A normalized input event.
@@ -288,7 +287,7 @@ impl From<crossterm::event::MouseButton> for MouseButton {
 
 impl From<crossterm::event::MouseEvent> for MouseCodeEvent {
     fn from(m: crossterm::event::MouseEvent) -> Self {
-        use crossterm::event::MouseButton as CButton;
+        
         use crossterm::event::MouseEventKind as K;
         match m.kind {
             K::Down(b) => MouseCodeEvent::Press {
@@ -301,7 +300,7 @@ impl From<crossterm::event::MouseEvent> for MouseCodeEvent {
                 column: m.column,
                 row: m.row,
             },
-            K::Drag(b) => MouseCodeEvent::Hold {
+            K::Drag(_b) => MouseCodeEvent::Hold {
                 column: m.column,
                 row: m.row,
             },

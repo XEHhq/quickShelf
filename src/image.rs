@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 /// Capability level detected for the current terminal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
@@ -153,7 +153,7 @@ impl ImageManager {
     }
 
     fn placeholder(item: &ImageItem, area: Rect) -> RenderedImage {
-        let lines: Vec<String> = (0..area.height.saturating_sub(2).max(1))
+        let _lines: Vec<String> = (0..area.height.saturating_sub(2).max(1))
             .map(|_| " ".repeat(area.width.saturating_sub(2).max(1) as usize))
             .collect();
         let alt = if item.alt.is_empty() { "image" } else { &item.alt };
@@ -170,7 +170,7 @@ impl ImageManager {
         // send in chunks
         let chunk = 4096;
         for chunk_enc in encoded.as_bytes().chunks(chunk) {
-            let last = chunk_enc.len() < chunk;
+            let _last = chunk_enc.len() < chunk;
             // m=1 means more data follows, m=0 last
         }
         // Simplified single-frame (assumes < ~4KB); for larger images we still
@@ -194,7 +194,6 @@ impl Default for ImageManager {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::env;
 
     #[test]
     fn capability_none_when_no_hints() {

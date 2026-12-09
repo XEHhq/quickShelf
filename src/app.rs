@@ -4,7 +4,7 @@
 //! component tree, plugin registry, event registry, configuration and state,
 //! and runs the main event/render loop.
 
-use crate::component::{Component, ComponentId, EventOutcome, TerminalBackend};
+use crate::component::{Component, ComponentId, EventOutcome};
 use crate::config::AppConfig;
 use crate::event::{Event, EventRegistry, HandlerId, HandlerKind};
 use crate::image::ImageManager;
@@ -13,8 +13,7 @@ use crate::plugin::{Plugin, PluginRegistry};
 use crate::renderer::Renderer;
 use crate::shortcuts::ShortcutManager;
 use crate::state::AppState;
-use ratatui::{backend::CrosstermBackend, Frame};
-use std::io::{self, Stdout};
+use std::io::{self};
 
 /// A running QuickShelf application.
 pub struct App {

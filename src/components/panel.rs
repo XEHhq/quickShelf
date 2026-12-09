@@ -8,7 +8,6 @@ use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders};
 use ratatui::Frame;
-use crate::renderer::TerminalBackend;
 
 pub struct Panel {
     pub id: ComponentId,

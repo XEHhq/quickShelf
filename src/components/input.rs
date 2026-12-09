@@ -7,7 +7,6 @@ use crate::state::AppState;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::widgets::{Block, Borders, Paragraph};
 use ratatui::Frame;
-use crate::renderer::TerminalBackend;
 
 pub type OnKeyPress = Box<dyn Fn(&mut AppState, &str) + Send + Sync>;
 

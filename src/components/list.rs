@@ -2,12 +2,11 @@
 
 use crate::component::{Component, ComponentId, EventOutcome};
 use crate::event::{Event, KeyEventCode, MouseCodeEvent};
-use crate::layout::{Alignment, BoxModel, Rect};
+use crate::layout::{BoxModel, Rect};
 use crate::state::AppState;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::widgets::{Block, Borders, List as RatList, ListItem, ListState};
 use ratatui::Frame;
-use crate::renderer::TerminalBackend;
 
 pub type OnSelect = Box<dyn Fn(&mut AppState, usize, &str) + Send + Sync>;
 

@@ -8,7 +8,6 @@ use crate::state::AppState;
 use ratatui::style::{Color, Style};
 use ratatui::widgets::{Block, Borders, Paragraph};
 use ratatui::Frame;
-use crate::renderer::TerminalBackend;
 
 pub struct Image {
     pub id: ComponentId,
