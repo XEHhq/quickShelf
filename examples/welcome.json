@@ -1,0 +1,1 @@
+{"name":"welcome","start":"home","screens":{"home":{"kind":"panel","text":"QuickShelf","children":[{"kind":"label","text":"Load an application with quick-shelf run FILE.json"},{"kind":"button","size":3,"text":"Exit","on":{"click":"exit"}}]}},"actions":{"exit":{"type":"quit"}}}

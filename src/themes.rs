@@ -1,20 +1,7 @@
 use crate::config::{colors_file, style_file, themes_dir};
 use std::fs;
 
-pub const BITZDOTS_PALETTE: &str = r#"
-@define-color bg rgba(22, 13, 17, 0.92);
-@define-color bg-alt rgba(38, 20, 32, 0.6);
-@define-color fg #f8e4df;
-@define-color fg-muted #d4a8a2;
-@define-color selected #d46478;
-@define-color active rgba(53, 24, 44, 0.5);
-@define-color urgent #ff5555;
-@define-color border-color rgba(110, 68, 80, 0.45);
-@define-color card-bg rgba(38, 20, 32, 0.6);
-@define-color card-hover rgba(53, 24, 44, 0.85);
-"#;
-
-pub const DEFAULT_PALETTE: &str = BITZDOTS_PALETTE;
+pub const DEFAULT_PALETTE: &str = NORD_PALETTE;
 
 pub const TOKYONIGHT_PALETTE: &str = r#"
 @define-color bg rgba(21, 22, 30, 0.94);
@@ -229,7 +216,7 @@ pub const BASE_RULES_CSS: &str = r#"
 
 pub fn builtin_theme_palette(name: &str) -> Option<&'static str> {
     match name.to_lowercase().as_str() {
-        "default" | "bitzdots" => Some(BITZDOTS_PALETTE),
+        "default" => Some(DEFAULT_PALETTE),
         "tokyonight" | "tokyo-night" => Some(TOKYONIGHT_PALETTE),
         "catppuccin" | "catppuccin-mocha" => Some(CATPPUCCIN_PALETTE),
         "nord" => Some(NORD_PALETTE),
@@ -243,7 +230,6 @@ pub fn builtin_theme_palette(name: &str) -> Option<&'static str> {
 
 pub fn list_available_themes() -> Vec<String> {
     let mut names = vec![
-        "bitzdots".to_string(),
         "default".to_string(),
         "tokyonight".to_string(),
         "catppuccin".to_string(),
