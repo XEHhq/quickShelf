@@ -21,12 +21,21 @@ pub trait Plugin: Send + Sync {
 
     /// Called for every input event. Return `Ok(EventOutcome::Consumed)` to
     /// stop propagation to other components/handlers.
-    fn on_event(&mut self, _event: &Event, _state: &mut crate::state::AppState) -> io::Result<crate::component::EventOutcome> {
+    fn on_event(
+        &mut self,
+        _event: &Event,
+        _state: &mut crate::state::AppState,
+    ) -> io::Result<crate::component::EventOutcome> {
         Ok(crate::component::EventOutcome::Ignored)
     }
 
     /// Called during each render pass. Plugins may render custom UI into `area`.
-    fn on_render(&self, _frame: &mut Frame<'_>, _area: Rect, _state: &crate::state::AppState) -> io::Result<()> {
+    fn on_render(
+        &self,
+        _frame: &mut Frame<'_>,
+        _area: Rect,
+        _state: &crate::state::AppState,
+    ) -> io::Result<()> {
         Ok(())
     }
 
@@ -43,7 +52,9 @@ pub struct PluginRegistry {
 }
 
 impl PluginRegistry {
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
 
     pub fn add(&mut self, plugin: Box<dyn Plugin>) {
         self.plugins.push(plugin);
@@ -60,7 +71,11 @@ impl PluginRegistry {
         Ok(())
     }
 
-    pub fn on_event_all(&mut self, event: &Event, state: &mut crate::state::AppState) -> io::Result<bool> {
+    pub fn on_event_all(
+        &mut self,
+        event: &Event,
+        state: &mut crate::state::AppState,
+    ) -> io::Result<bool> {
         let mut consumed = false;
         for p in &mut self.plugins {
             if p.on_event(event, state)? == crate::component::EventOutcome::Consumed {
@@ -70,7 +85,12 @@ impl PluginRegistry {
         Ok(consumed)
     }
 
-    pub fn on_render_all(&self, frame: &mut Frame<'_>, area: Rect, state: &crate::state::AppState) -> io::Result<()> {
+    pub fn on_render_all(
+        &self,
+        frame: &mut Frame<'_>,
+        area: Rect,
+        state: &crate::state::AppState,
+    ) -> io::Result<()> {
         for p in &self.plugins {
             p.on_render(frame, area, state)?;
         }
@@ -85,7 +105,10 @@ impl PluginRegistry {
     }
 
     pub fn find_by_name(&self, name: &str) -> Option<&dyn Plugin> {
-        self.plugins.iter().find(|p| p.name() == name).map(|p| p.as_ref())
+        self.plugins
+            .iter()
+            .find(|p| p.name() == name)
+            .map(|p| p.as_ref())
     }
 }
 
@@ -96,7 +119,9 @@ mod tests {
 
     struct Hello;
     impl Plugin for Hello {
-        fn name(&self) -> &str { "hello" }
+        fn name(&self) -> &str {
+            "hello"
+        }
     }
 
     #[test]

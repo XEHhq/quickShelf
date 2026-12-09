@@ -64,7 +64,10 @@ mod tests {
     fn shared_values_roundtrip() {
         let mut state = AppState::new();
         state.set_shared("theme", serde_json::json!("catppuccin"));
-        assert_eq!(state.get_shared("theme"), Some(&serde_json::json!("catppuccin")));
+        assert_eq!(
+            state.get_shared("theme"),
+            Some(&serde_json::json!("catppuccin"))
+        );
         state.remove_shared("theme");
         assert!(state.get_shared("theme").is_none());
     }

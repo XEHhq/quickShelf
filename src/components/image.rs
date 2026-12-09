@@ -18,20 +18,43 @@ pub struct Image {
 
 impl Image {
     pub fn new(path: impl Into<std::path::PathBuf>) -> Self {
-        Self { id: ComponentId::new("image"), item: ImageItem::new(path), box_model: BoxModel::none(), focused: false }
+        Self {
+            id: ComponentId::new("image"),
+            item: ImageItem::new(path),
+            box_model: BoxModel::none(),
+            focused: false,
+        }
     }
-    pub fn id(mut self, id: impl Into<String>) -> Self { self.id = ComponentId::new(id); self }
-    pub fn scale(mut self, scale: crate::image::ScaleMode) -> Self { self.item.scale = scale; self }
-    pub fn max_size(mut self, w: u16, h: u16) -> Self { self.item.max_width = w; self.item.max_height = h; self }
+    pub fn id(mut self, id: impl Into<String>) -> Self {
+        self.id = ComponentId::new(id);
+        self
+    }
+    pub fn scale(mut self, scale: crate::image::ScaleMode) -> Self {
+        self.item.scale = scale;
+        self
+    }
+    pub fn max_size(mut self, w: u16, h: u16) -> Self {
+        self.item.max_width = w;
+        self.item.max_height = h;
+        self
+    }
 }
 
 impl Component for Image {
-    fn id(&self) -> ComponentId { self.id.clone() }
-    fn box_model(&self) -> BoxModel { self.box_model }
-    fn wants_focus(&self) -> bool { false }
+    fn id(&self) -> ComponentId {
+        self.id.clone()
+    }
+    fn box_model(&self) -> BoxModel {
+        self.box_model
+    }
+    fn wants_focus(&self) -> bool {
+        false
+    }
     fn render(&self, frame: &mut Frame<'_>, area: Rect, state: &AppState) {
         let inner = self.box_model.inner(area);
-        let block = Block::default().borders(Borders::ALL).border_style(Style::default().fg(Color::Rgb(48, 54, 61)));
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::default().fg(Color::Rgb(48, 54, 61)));
         frame.render_widget(block, inner);
         let content = self.box_model.frame(inner);
         // Render image via a one-shot manager; in production the manager is held
@@ -45,9 +68,14 @@ impl Component for Image {
             let text = if rendered.sequence.contains("[ image:") {
                 rendered.sequence.clone()
             } else {
-                format!("image: {} [{}x{}]", self.item.id, content.width, content.height)
+                format!(
+                    "image: {} [{}x{}]",
+                    self.item.id, content.width, content.height
+                )
             };
-            let para = Paragraph::new(text).alignment(Alignment::Left).style(Style::default().fg(Color::Rgb(139, 148, 158)));
+            let para = Paragraph::new(text)
+                .alignment(Alignment::Left)
+                .style(Style::default().fg(Color::Rgb(139, 148, 158)));
             frame.render_widget(para, content);
         }
         let _ = state;
@@ -58,5 +86,7 @@ impl Component for Image {
 }
 
 impl Default for Image {
-    fn default() -> Self { Self::new(std::path::PathBuf::from("")) }
+    fn default() -> Self {
+        Self::new(std::path::PathBuf::from(""))
+    }
 }

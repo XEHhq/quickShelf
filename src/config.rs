@@ -38,24 +38,25 @@ impl AppConfig {
                 }
             }
         }
-        let mut cfg = AppConfig::default();
-        cfg.title = "QuickShelf App".into();
-        cfg.view = "root".into();
-        cfg.theme = "default".into();
-        cfg.width_percent = 92;
-        cfg.height_percent = 92;
-        cfg.show_header = true;
-        cfg.show_footer = true;
-        cfg.show_details = true;
-        cfg.mouse = true;
-        cfg.config_file = Some(Self::default_path());
+        let cfg = AppConfig {
+            title: "QuickShelf App".into(),
+            view: "root".into(),
+            theme: "default".into(),
+            width_percent: 92,
+            height_percent: 92,
+            show_header: true,
+            show_footer: true,
+            show_details: true,
+            mouse: true,
+            config_file: Some(Self::default_path()),
+        };
         let _ = cfg.save();
         cfg
     }
 
     pub fn default_path() -> PathBuf {
         dirs::config_dir()
-            .unwrap_or_else(|| std::env::temp_dir())
+            .unwrap_or_else(std::env::temp_dir)
             .join("quickshelf")
             .join("config.toml")
     }
@@ -66,7 +67,8 @@ impl AppConfig {
         if let Some(parent) = path.parent() {
             let _ = fs::create_dir_all(parent);
         }
-        let content = toml::to_string_pretty(self).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        let content = toml::to_string_pretty(self)
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
         fs::write(path, content)?;
         Ok(())
     }
@@ -84,8 +86,10 @@ mod tests {
     #[test]
     fn save_and_load_roundtrip() {
         let tmp = env::temp_dir().join(format!("quickshelf-test-{}.toml", std::process::id()));
-        let mut cfg = AppConfig::default();
-        cfg.title = "Roundtrip".into();
+        let mut cfg = AppConfig {
+            title: "Roundtrip".into(),
+            ..Default::default()
+        };
         cfg.config_file = Some(tmp.clone());
         assert!(cfg.save().is_ok());
         let loaded = AppConfig::load_from(tmp.clone());

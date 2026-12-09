@@ -66,7 +66,11 @@ impl App {
     }
 
     /// Register a global event handler.
-    pub fn register_handler(&mut self, kind: HandlerKind, callback: impl Fn(&Event) -> bool + Send + Sync + 'static) -> HandlerId {
+    pub fn register_handler(
+        &mut self,
+        kind: HandlerKind,
+        callback: impl Fn(&Event) -> bool + Send + Sync + 'static,
+    ) -> HandlerId {
         self.registry.register(kind, callback)
     }
 
@@ -106,7 +110,9 @@ impl App {
         // Focused component first.
         if let Some(id) = &self.focus {
             if let Some(pos) = self.components.iter().position(|c| c.id() == *id) {
-                if let EventOutcome::Consumed = self.components[pos].handle_event(event, &mut self.state) {
+                if let EventOutcome::Consumed =
+                    self.components[pos].handle_event(event, &mut self.state)
+                {
                     return;
                 }
             }
@@ -151,7 +157,12 @@ impl App {
                 match &event {
                     Event::Quit => self.running = false,
                     Event::Resize(w, h) => {
-                        self.state.dims = Rect { x: 0, y: 0, width: *w, height: *h };
+                        self.state.dims = Rect {
+                            x: 0,
+                            y: 0,
+                            width: *w,
+                            height: *h,
+                        };
                     }
                     _ => {}
                 }

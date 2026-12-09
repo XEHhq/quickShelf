@@ -22,22 +22,49 @@ pub struct Input {
 
 impl Input {
     pub fn new(id: impl Into<String>) -> Self {
-        Self { id: ComponentId::new(id), value: String::new(), cursor: 0, placeholder: String::new(), on_key_press: None, box_model: BoxModel::none(), focused: false }
+        Self {
+            id: ComponentId::new(id),
+            value: String::new(),
+            cursor: 0,
+            placeholder: String::new(),
+            on_key_press: None,
+            box_model: BoxModel::none(),
+            focused: false,
+        }
     }
-    pub fn placeholder(mut self, p: impl Into<String>) -> Self { self.placeholder = p.into(); self }
-    pub fn on_key_press(mut self, f: impl Fn(&mut AppState, &str) + Send + Sync + 'static) -> Self { self.on_key_press = Some(Box::new(f)); self }
-    pub fn value(&self) -> &str { &self.value }
+    pub fn placeholder(mut self, p: impl Into<String>) -> Self {
+        self.placeholder = p.into();
+        self
+    }
+    pub fn on_key_press(mut self, f: impl Fn(&mut AppState, &str) + Send + Sync + 'static) -> Self {
+        self.on_key_press = Some(Box::new(f));
+        self
+    }
+    pub fn value(&self) -> &str {
+        &self.value
+    }
 }
 
 impl Component for Input {
-    fn id(&self) -> ComponentId { self.id.clone() }
-    fn box_model(&self) -> BoxModel { self.box_model }
-    fn wants_focus(&self) -> bool { true }
+    fn id(&self) -> ComponentId {
+        self.id.clone()
+    }
+    fn box_model(&self) -> BoxModel {
+        self.box_model
+    }
+    fn wants_focus(&self) -> bool {
+        true
+    }
     fn render(&self, frame: &mut Frame<'_>, area: Rect, state: &AppState) {
         let style = if self.focused {
-            Style::default().bg(Color::Rgb(48, 54, 61)).fg(Color::Rgb(201, 209, 217)).add_modifier(Modifier::BOLD)
+            Style::default()
+                .bg(Color::Rgb(48, 54, 61))
+                .fg(Color::Rgb(201, 209, 217))
+                .add_modifier(Modifier::BOLD)
         } else {
-            Style::default().bg(Color::Rgb(33, 38, 45)).fg(Color::Rgb(139, 148, 158))
+            Style::default()
+                .bg(Color::Rgb(33, 38, 45))
+                .fg(Color::Rgb(139, 148, 158))
         };
         let block = Block::default().borders(Borders::ALL).border_style(style);
         let inner = self.box_model.inner(area);
@@ -47,19 +74,25 @@ impl Component for Input {
         } else {
             self.value.as_str()
         };
-        let text = Paragraph::new(display).style(style).alignment(Alignment::Left);
+        let text = Paragraph::new(display)
+            .style(style)
+            .alignment(Alignment::Left);
         frame.render_widget(text, inner);
         let _ = state;
     }
     fn handle_event(&mut self, event: &Event, state: &mut AppState) -> EventOutcome {
         match event {
             Event::Key(key) => {
-                if !self.focused { return EventOutcome::Ignored; }
+                if !self.focused {
+                    return EventOutcome::Ignored;
+                }
                 match key.code {
                     KeyEventCode::Char(c) => {
                         self.value.insert(self.cursor, c);
                         self.cursor += 1;
-                        if let Some(f) = &self.on_key_press { f(state, &self.value); }
+                        if let Some(f) = &self.on_key_press {
+                            f(state, &self.value);
+                        }
                         return EventOutcome::Consumed;
                     }
                     KeyEventCode::Backspace => {
@@ -67,20 +100,36 @@ impl Component for Input {
                             self.cursor -= 1;
                             self.value.remove(self.cursor);
                         }
-                        if let Some(f) = &self.on_key_press { f(state, &self.value); }
+                        if let Some(f) = &self.on_key_press {
+                            f(state, &self.value);
+                        }
                         return EventOutcome::Consumed;
                     }
                     KeyEventCode::Delete => {
                         if self.cursor < self.value.len() {
                             self.value.remove(self.cursor);
                         }
-                        if let Some(f) = &self.on_key_press { f(state, &self.value); }
+                        if let Some(f) = &self.on_key_press {
+                            f(state, &self.value);
+                        }
                         return EventOutcome::Consumed;
                     }
-                    KeyEventCode::Left => { if self.cursor > 0 { self.cursor -= 1; } return EventOutcome::Consumed; }
-                    KeyEventCode::Right => { if self.cursor < self.value.len() { self.cursor += 1; } return EventOutcome::Consumed; }
+                    KeyEventCode::Left => {
+                        if self.cursor > 0 {
+                            self.cursor -= 1;
+                        }
+                        return EventOutcome::Consumed;
+                    }
+                    KeyEventCode::Right => {
+                        if self.cursor < self.value.len() {
+                            self.cursor += 1;
+                        }
+                        return EventOutcome::Consumed;
+                    }
                     KeyEventCode::Enter => {
-                        if let Some(f) = &self.on_key_press { f(state, &self.value); }
+                        if let Some(f) = &self.on_key_press {
+                            f(state, &self.value);
+                        }
                         return EventOutcome::Consumed;
                     }
                     _ => return EventOutcome::Ignored,
@@ -99,5 +148,7 @@ impl Component for Input {
 use crate::event::MouseCodeEvent;
 
 impl Default for Input {
-    fn default() -> Self { Self::new("input") }
+    fn default() -> Self {
+        Self::new("input")
+    }
 }

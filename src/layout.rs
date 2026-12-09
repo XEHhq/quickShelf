@@ -17,7 +17,11 @@ pub struct BoxModel {
 
 impl BoxModel {
     pub const fn none() -> Self {
-        Self { padding: 0, margin: 0, border: 0 }
+        Self {
+            padding: 0,
+            margin: 0,
+            border: 0,
+        }
     }
 
     /// Return the inner rectangle after subtracting padding/margin/border from
@@ -30,7 +34,12 @@ impl BoxModel {
         let y = outer.y.saturating_add(margin);
         let width = outer.width.saturating_sub(total.saturating_mul(2));
         let height = outer.height.saturating_sub(total.saturating_mul(2));
-        Rect { x, y, width, height }
+        Rect {
+            x,
+            y,
+            width,
+            height,
+        }
     }
 
     /// Return the rectangle occupied by the border/padding frame itself.
@@ -40,7 +49,12 @@ impl BoxModel {
         let y = outer.y.saturating_add(pad);
         let width = outer.width.saturating_sub(pad.saturating_mul(2));
         let height = outer.height.saturating_sub(pad.saturating_mul(2));
-        Rect { x, y, width, height }
+        Rect {
+            x,
+            y,
+            width,
+            height,
+        }
     }
 }
 
@@ -111,8 +125,17 @@ mod tests {
 
     #[test]
     fn box_model_inner_clamps() {
-        let outer = Rect { x: 0, y: 0, width: 10, height: 10 };
-        let m = BoxModel { padding: 5, margin: 5, border: 5 };
+        let outer = Rect {
+            x: 0,
+            y: 0,
+            width: 10,
+            height: 10,
+        };
+        let m = BoxModel {
+            padding: 5,
+            margin: 5,
+            border: 5,
+        };
         let inner = m.inner(outer);
         assert_eq!(inner.width, 0);
         assert_eq!(inner.height, 0);
@@ -120,7 +143,12 @@ mod tests {
 
     #[test]
     fn centered_rect_inside() {
-        let area = Rect { x: 0, y: 0, width: 100, height: 50 };
+        let area = Rect {
+            x: 0,
+            y: 0,
+            width: 100,
+            height: 50,
+        };
         let r = centered_rect(50, 50, area);
         // centered rect should lie within the area and be roughly half size
         assert!(r.x >= area.x && r.x + r.width <= area.x + area.width);

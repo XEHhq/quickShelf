@@ -29,16 +29,33 @@ impl Container {
             focus: false,
         }
     }
-    pub fn title(mut self, t: impl Into<String>) -> Self { self.title = t.into(); self }
-    pub fn border(mut self, b: bool) -> Self { self.border = b; self }
-    pub fn padding(mut self, p: u16) -> Self { self.box_model.padding = p; self }
-    pub fn push(&mut self, child: Box<dyn Component>) { self.children.push(child); }
+    pub fn title(mut self, t: impl Into<String>) -> Self {
+        self.title = t.into();
+        self
+    }
+    pub fn border(mut self, b: bool) -> Self {
+        self.border = b;
+        self
+    }
+    pub fn padding(mut self, p: u16) -> Self {
+        self.box_model.padding = p;
+        self
+    }
+    pub fn push(&mut self, child: Box<dyn Component>) {
+        self.children.push(child);
+    }
 }
 
 impl Component for Container {
-    fn id(&self) -> ComponentId { self.id.clone() }
-    fn box_model(&self) -> BoxModel { self.box_model }
-    fn wants_focus(&self) -> bool { true }
+    fn id(&self) -> ComponentId {
+        self.id.clone()
+    }
+    fn box_model(&self) -> BoxModel {
+        self.box_model
+    }
+    fn wants_focus(&self) -> bool {
+        true
+    }
     fn render(&self, frame: &mut Frame<'_>, area: Rect, state: &AppState) {
         let inner = self.box_model.inner(area);
         let title: Line = if self.title.is_empty() {
@@ -50,7 +67,11 @@ impl Component for Container {
             ))
         };
         let block = Block::default()
-            .borders(if self.border { Borders::ALL } else { Borders::NONE })
+            .borders(if self.border {
+                Borders::ALL
+            } else {
+                Borders::NONE
+            })
             .border_style(Style::default().fg(Color::Rgb(48, 54, 61)))
             .title(title);
         frame.render_widget(block, inner);
@@ -74,5 +95,7 @@ impl Component for Container {
 }
 
 impl Default for Container {
-    fn default() -> Self { Self::new("container") }
+    fn default() -> Self {
+        Self::new("container")
+    }
 }

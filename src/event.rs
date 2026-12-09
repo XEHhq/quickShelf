@@ -36,20 +36,54 @@ pub struct KeyCodeEvent {
 /// A normalized mouse event.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MouseCodeEvent {
-    Press { button: MouseButton, column: u16, row: u16 },
-    Release { button: MouseButton, column: u16, row: u16 },
-    Hold { column: u16, row: u16 },
-    Move { column: u16, row: u16 },
-    WheelUp { column: u16, row: u16 },
-    WheelDown { column: u16, row: u16 },
+    Press {
+        button: MouseButton,
+        column: u16,
+        row: u16,
+    },
+    Release {
+        button: MouseButton,
+        column: u16,
+        row: u16,
+    },
+    Hold {
+        column: u16,
+        row: u16,
+    },
+    Move {
+        column: u16,
+        row: u16,
+    },
+    WheelUp {
+        column: u16,
+        row: u16,
+    },
+    WheelDown {
+        column: u16,
+        row: u16,
+    },
 }
 
 /// Keyboard key code.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum KeyEventCode {
-    Backspace, Enter, Left, Right, Up, Down,
-    Home, End, PageUp, PageDown, Tab, BackTab,
-    Delete, Insert, F(u8), Char(char), Null,
+    Backspace,
+    Enter,
+    Left,
+    Right,
+    Up,
+    Down,
+    Home,
+    End,
+    PageUp,
+    PageDown,
+    Tab,
+    BackTab,
+    Delete,
+    Insert,
+    F(u8),
+    Char(char),
+    Null,
     Esc,
     Other,
 }
@@ -70,7 +104,9 @@ impl KeyModifiers {
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum MouseButton {
-    Left, Right, Middle,
+    Left,
+    Right,
+    Middle,
 }
 
 /// A handler identifier returned when registering a handler.
@@ -102,6 +138,7 @@ pub struct EventRegistry {
 }
 
 impl EventRegistry {
+    #[allow(clippy::new_without_default)]
     pub fn new() -> Self {
         Self::default()
     }
@@ -113,7 +150,11 @@ impl EventRegistry {
     {
         let id = self.next_id;
         self.next_id += 1;
-        self.handlers.push(EventHandler { id, kind, callback: Box::new(callback) });
+        self.handlers.push(EventHandler {
+            id,
+            kind,
+            callback: Box::new(callback),
+        });
         id
     }
 
@@ -139,8 +180,9 @@ impl EventRegistry {
                 HandlerKind::Scroll => {
                     matches!(
                         event,
-                        Event::Mouse(MouseCodeEvent::WheelUp { .. }
-                            | MouseCodeEvent::WheelDown { .. })
+                        Event::Mouse(
+                            MouseCodeEvent::WheelUp { .. } | MouseCodeEvent::WheelDown { .. }
+                        )
                     )
                 }
             };
@@ -167,6 +209,7 @@ pub struct EventChannel {
 }
 
 impl EventChannel {
+    #[allow(clippy::new_without_default)]
     pub fn new() -> Self {
         let (tx, rx) = std::sync::mpsc::channel();
         Self { rx, tx }
@@ -287,7 +330,6 @@ impl From<crossterm::event::MouseButton> for MouseButton {
 
 impl From<crossterm::event::MouseEvent> for MouseCodeEvent {
     fn from(m: crossterm::event::MouseEvent) -> Self {
-        
         use crossterm::event::MouseEventKind as K;
         match m.kind {
             K::Down(b) => MouseCodeEvent::Press {

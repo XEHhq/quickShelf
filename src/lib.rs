@@ -68,14 +68,17 @@ pub use component::{Component, ComponentId, EventOutcome};
 pub use config::AppConfig;
 pub use event::{Event, EventRegistry, HandlerId, HandlerKind};
 pub use image::{ImageCapability, ImageItem, ImageManager, RenderedImage, ScaleMode};
-pub use layout::{Alignment, BoxModel, Constraint, Direction, Layout as LayoutBuilder, Rect, centered_rect, horizontal, split_eq, vertical};
+pub use layout::{
+    centered_rect, horizontal, split_eq, vertical, Alignment, BoxModel, Constraint, Direction,
+    Layout as LayoutBuilder, Rect,
+};
 pub use plugin::{Plugin, PluginRegistry};
 pub use renderer::Renderer;
 pub use shortcuts::ShortcutManager;
 pub use state::AppState;
-pub use theme::{Theme, parse_color, load_theme_from_file};
+pub use theme::{load_theme_from_file, parse_color, Theme};
 
-pub use components::{Button, Container, Div, Image, List, Panel, Input};
+pub use components::{Button, Container, Div, Image, Input, List, Panel};
 
 /// Version of the QuickShelf framework.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

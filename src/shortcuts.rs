@@ -21,7 +21,14 @@ pub struct Shortcut {
 
 impl Default for Shortcut {
     fn default() -> Self {
-        Self { id: "".into(), name: "Unnamed".into(), command: "".into(), args: Vec::new(), working_dir: None, icon: None }
+        Self {
+            id: "".into(),
+            name: "Unnamed".into(),
+            command: "".into(),
+            args: Vec::new(),
+            working_dir: None,
+            icon: None,
+        }
     }
 }
 
@@ -38,7 +45,11 @@ impl ShortcutManager {
             .unwrap_or_else(std::env::temp_dir)
             .join("quickshelf")
             .join("shortcuts.json");
-        let mut mgr = Self { shortcuts: Vec::new(), by_id: HashMap::new(), file: file.clone() };
+        let mut mgr = Self {
+            shortcuts: Vec::new(),
+            by_id: HashMap::new(),
+            file: file.clone(),
+        };
         if let Ok(content) = fs::read_to_string(&file) {
             if let Ok(list) = serde_json::from_str::<Vec<Shortcut>>(&content) {
                 for (i, s) in list.iter().enumerate() {
@@ -49,14 +60,30 @@ impl ShortcutManager {
         }
         if mgr.shortcuts.is_empty() {
             mgr.shortcuts = vec![
-                Shortcut { id: "terminal".into(), name: "Terminal".into(), command: "sh".into(), args: vec![], working_dir: None, icon: None },
-                Shortcut { id: "editor".into(), name: "Editor".into(), command: "nano".into(), args: vec![], working_dir: None, icon: None },
+                Shortcut {
+                    id: "terminal".into(),
+                    name: "Terminal".into(),
+                    command: "sh".into(),
+                    args: vec![],
+                    working_dir: None,
+                    icon: None,
+                },
+                Shortcut {
+                    id: "editor".into(),
+                    name: "Editor".into(),
+                    command: "nano".into(),
+                    args: vec![],
+                    working_dir: None,
+                    icon: None,
+                },
             ];
         }
         mgr
     }
 
-    pub fn list(&self) -> &[Shortcut] { &self.shortcuts }
+    pub fn list(&self) -> &[Shortcut] {
+        &self.shortcuts
+    }
 
     pub fn find(&self, id: &str) -> Option<&Shortcut> {
         self.by_id.get(id).map(|&i| &self.shortcuts[i])
@@ -101,7 +128,9 @@ impl ShortcutManager {
 
     /// Execute a shortcut by id using a controlled external command.
     pub fn execute(&self, id: &str) -> io::Result<std::process::Child> {
-        let shortcut = self.find(id).ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, format!("shortcut {id} not found")))?;
+        let shortcut = self.find(id).ok_or_else(|| {
+            io::Error::new(io::ErrorKind::NotFound, format!("shortcut {id} not found"))
+        })?;
         let mut cmd = std::process::Command::new(&shortcut.command);
         cmd.args(&shortcut.args);
         if let Some(dir) = &shortcut.working_dir {
@@ -116,8 +145,19 @@ mod tests {
     use super::*;
     #[test]
     fn add_find_remove() {
-        let mut mgr = ShortcutManager { shortcuts: Vec::new(), by_id: HashMap::new(), file: std::env::temp_dir().join("qs-shortcuts-test.json") };
-        mgr.add(Shortcut { id: "a".into(), name: "A".into(), command: "true".into(), args: vec![], working_dir: None, icon: None });
+        let mut mgr = ShortcutManager {
+            shortcuts: Vec::new(),
+            by_id: HashMap::new(),
+            file: std::env::temp_dir().join("qs-shortcuts-test.json"),
+        };
+        mgr.add(Shortcut {
+            id: "a".into(),
+            name: "A".into(),
+            command: "true".into(),
+            args: vec![],
+            working_dir: None,
+            icon: None,
+        });
         assert!(mgr.find("a").is_some());
         assert!(mgr.remove("a"));
         assert!(mgr.find("a").is_none());

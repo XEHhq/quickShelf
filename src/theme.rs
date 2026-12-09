@@ -25,20 +25,42 @@ impl Theme {
         colors.insert("selected".into(), "#238636".into());
         colors.insert("card".into(), "#21262d".into());
         colors.insert("border".into(), "#30363d".into());
-        Self { name: "default".into(), colors }
+        Self {
+            name: "default".into(),
+            colors,
+        }
     }
 
     pub fn color(&self, role: &str) -> Color {
-        parse_color(self.colors.get(role).map(|s| s.as_str()).unwrap_or("#c9d1d9"))
+        parse_color(
+            self.colors
+                .get(role)
+                .map(|s| s.as_str())
+                .unwrap_or("#c9d1d9"),
+        )
     }
 
-    pub fn background(&self) -> Color { self.color("background") }
-    pub fn foreground(&self) -> Color { self.color("foreground") }
-    pub fn accent(&self) -> Color { self.color("accent") }
-    pub fn muted(&self) -> Color { self.color("muted") }
-    pub fn selected(&self) -> Color { self.color("selected") }
-    pub fn card(&self) -> Color { self.color("card") }
-    pub fn border(&self) -> Color { self.color("border") }
+    pub fn background(&self) -> Color {
+        self.color("background")
+    }
+    pub fn foreground(&self) -> Color {
+        self.color("foreground")
+    }
+    pub fn accent(&self) -> Color {
+        self.color("accent")
+    }
+    pub fn muted(&self) -> Color {
+        self.color("muted")
+    }
+    pub fn selected(&self) -> Color {
+        self.color("selected")
+    }
+    pub fn card(&self) -> Color {
+        self.color("card")
+    }
+    pub fn border(&self) -> Color {
+        self.color("border")
+    }
 }
 
 pub fn parse_color(value: &str) -> Color {
@@ -55,10 +77,13 @@ pub fn parse_color(value: &str) -> Color {
         }
     }
     // rgb(...) / rgba(...) support
-    let inner = value.strip_prefix("rgb(").or_else(|| value.strip_prefix("rgba("))
+    let inner = value
+        .strip_prefix("rgb(")
+        .or_else(|| value.strip_prefix("rgba("))
         .and_then(|s| s.strip_suffix(')'));
     if let Some(inner) = inner {
-        let parts: Vec<u8> = inner.split(',')
+        let parts: Vec<u8> = inner
+            .split(',')
             .take(3)
             .filter_map(|p| p.trim().parse::<u8>().ok())
             .collect();
@@ -77,7 +102,14 @@ pub fn load_theme_from_file(path: &std::path::Path) -> io::Result<Theme> {
         return Ok(theme);
     }
     let colors: HashMap<String, String> = toml::from_str(&content).unwrap_or_default();
-    Ok(Theme { name: path.file_stem().and_then(|s| s.to_str()).unwrap_or("theme").into(), colors })
+    Ok(Theme {
+        name: path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("theme")
+            .into(),
+        colors,
+    })
 }
 
 use std::io;

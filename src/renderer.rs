@@ -7,8 +7,11 @@
 use crate::event::{Event, KeyCodeEvent, MouseCodeEvent};
 use crate::layout::Rect;
 use crossterm::{
+    event::{
+        self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
+        KeyEventKind,
+    },
     terminal::{self, EnterAlternateScreen, LeaveAlternateScreen},
-    event::{self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture, KeyEventKind},
     ExecutableCommand,
 };
 use ratatui::{backend::CrosstermBackend, Frame, Terminal};
@@ -27,7 +30,10 @@ impl Renderer {
     pub fn new() -> io::Result<Self> {
         let backend = CrosstermBackend::new(io::stdout());
         let terminal = Terminal::new(backend)?;
-        Ok(Self { terminal, entered: false })
+        Ok(Self {
+            terminal,
+            entered: false,
+        })
     }
 
     pub fn enter(&mut self) -> io::Result<()> {
@@ -103,7 +109,6 @@ impl Drop for Renderer {
         let _ = self.exit();
     }
 }
-
 
 #[cfg(test)]
 mod tests {
