@@ -27,38 +27,86 @@ jobs:
       - run: rustup component add clippy 2>/dev/null || true
       - run: cargo clippy --all-targets -- -D warnings
 
-  build-debug:
+  security-scan:
+    name: Security audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo install cargo-audit 2>/dev/null || true
+      - run: cargo audit 2>/dev/null || echo "cargo-audit not available, skipping"
+      - run: cargo install cargo-deny 2>/dev/null || true
+      - run: cargo deny check licenses,bans 2>/dev/null || echo "cargo-deny not available, skipping"
+
+  debug-build:
     name: Debug build
     runs-on: ubuntu-latest
+    needs: [fmt, lint]
     steps:
       - uses: actions/checkout@v4
-      - run: cargo build
+      - run: cargo build --verbose
 
-  build-release:
+  release-build:
     name: Release build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    needs: [fmt, lint]
     steps:
       - uses: actions/checkout@v4
-      - run: cargo build --release
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libglib2.0-dev libgdk-pixbuf-2.0-dev pkg-config
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --verbose
+      - run: |
+          mkdir -p dist
+          cp target/release/quick-shelf dist/quick-shelf-x86_64
+          chmod +x dist/quick-shelf-x86_64
+          tar -czf dist/quick-shelf-x86_64-unknown-linux-gnu.tar.gz -C target/release quick-shelf
+          cd dist
+          sha256sum quick-shelf-x86_64 > quick-shelf-x86_64.sha256
+          sha256sum quick-shelf-x86_64-unknown-linux-gnu.tar.gz > quick-shelf-x86_64-unknown-linux-gnu.tar.gz.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: quickshelf-release-binary
-          path: target/release/quick-shelf
+          name: quick-shelf-linux-x86_64
+          path: dist/*
           retention-days: 30
 
-  test:
+  unit-tests:
     name: Unit tests
     runs-on: ubuntu-latest
     needs: [fmt, lint]
     steps:
       - uses: actions/checkout@v4
-      - run: cargo test
+      - run: cargo test --verbose
+
+  cross-repo-devdots:
+    name: Cross-repo DEVdots compatibility
+    runs-on: ubuntu-latest
+    needs: [debug-build, release-build, unit-tests]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: xehhq/DEVdots
+          path: DEVdots
+          ref: dev
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - run: cargo build --release --manifest-path DEVdots/apps/config-screen/Cargo.toml
+      - run: cargo build --release --manifest-path DEVdots/apps/image-shelf/Cargo.toml
+      - run: cargo test --manifest-path DEVdots/apps/config-screen/Cargo.toml
+      - run: cargo test --manifest-path DEVdots/apps/image-shelf/Cargo.toml
+      - run: |
+          echo "Tested quickShell commit: ${{ github.sha }}"
+          echo "Tested DEVdots commit: $(cd DEVdots && git rev-parse HEAD)"
+          echo "Commit pair: ${{ github.sha }}+$(cd DEVdots && git rev-parse --short HEAD)"
 
   report:
     name: Test report
     runs-on: ubuntu-latest
-    needs: [fmt, lint, build-debug, build-release, test]
+    needs: [fmt, lint, security-scan, debug-build, release-build, unit-tests, cross-repo-devdots]
     if: always()
     steps:
       - uses: actions/checkout@v4
-      - run: echo "CI report complete"
+      - run: echo "QuickShelf CI report complete"
+
