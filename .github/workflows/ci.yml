@@ -88,6 +88,9 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           git clone --depth 1 --branch dev https://github.com/xehhq/DEVdots.git DEVdots
+      - run: |
+          # Symlink quickShell source into DEVdots so path dependencies resolve
+          ln -sfn .. DEVdots/quickShell
       - run: cargo build --release --manifest-path DEVdots/apps/config-screen/Cargo.toml
       - run: cargo build --release --manifest-path DEVdots/apps/image-shelf/Cargo.toml
       - run: cargo test --manifest-path DEVdots/apps/config-screen/Cargo.toml
