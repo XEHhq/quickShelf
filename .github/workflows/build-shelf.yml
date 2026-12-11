@@ -3,8 +3,9 @@ name: Build and Release Quick Shelf
 on:
   push:
     branches:
-      - main
       - dev
+      - pre-prod
+      - prod
     paths:
       - 'src/**'
       - 'Cargo.toml'
@@ -12,8 +13,9 @@ on:
       - '.github/workflows/**'
   pull_request:
     branches:
-      - main
       - dev
+      - pre-prod
+      - prod
   release:
     types:
       - created
@@ -73,7 +75,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish rolling release
-        if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev' || github.event_name == 'workflow_dispatch') && github.repository_owner == 'bitzzdev'
+        if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev' || github.event_name == 'workflow_dispatch') && github.repository_owner == 'xehhq'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: quick-shelf-latest
