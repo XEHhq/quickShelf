@@ -1,5 +1,6 @@
 {
-  "task": "QuickShelf TUI framework overhaul + DEVdots integration",
+  "task": "QuickShelf TUI framework overhaul + DEVdots integration — fastfetch banner art",
+  "status": "pre-prod promoted, CI green on pre-prod, ready for manual desktop verification",
   "skills_use": [
     "agent-self-awareness",
     "skill-router",
@@ -11,19 +12,44 @@
     "cli-cicd-test",
     "context-rich-commits",
     "workspace-rules",
-    "stack-rules",
-    "testing-strategy",
-    "error-docs-lookup",
-    "systematic-issue-sweep",
-    "ponytail"
+    "bitzzdev",
+    "ci-cd-build-only",
+    "ci-cd-maximum-testing",
+    "workspace-rules"
   ],
   "skills_skip": [
     "android-app-dev","minecraft-fabric-mod","iris-shaderpack-dev","threejs-awwwards-site",
     "website-layout-replicator","google-seo-skill","modrinth-rules","base-package-tracker",
     "bento-terminal-orchestration","parallel-agent-orchestration","skill-creator",
     "production-ready","deploy-checklist","incident-response","architecture","system-design",
-    "deep-research","issue-research","context-search","credential-safety","standup","ponytail-audit",
-    "ponytail-debt","ponytail-gain","ponytail-help","debug-and-fix","error-docs-lookup","testing-strategy"
+    "deep-research","issue-research","context-search","credential-safety","standup",
+    "ponytail-audit","ponytail-debt","ponytail-gain","ponytail-help","debug-and-fix",
+    "error-docs-lookup"
   ],
-  "note": "network blocked: cannot fetch github.com/bitzzzdev/skills.git; using installed local skills"
+  "workspace": {
+    "root": "/home/dev/org/DOTS",
+    "directories": ["quickShell/", "DEVdots/"],
+    "quickShell_dev_SHA": "61ce296",
+    "quickShell_pre_prod_SHA": "02ff94cff7f282e15358da169ff8e7284551574c",
+    "DEVdots_dev_SHA": "3c9136967b9eb0f027c3a67635ae045623b7673d",
+    "DEVdots_pre_prod_SHA": "3c9136967b9eb0f027c3a67635ae045623b7673d",
+    "prod": "NOT promoted (awaiting explicit user approval)",
+    "ci_status_dev": "DEVdots dev CI green (run 48616197311, 3m25s)",
+    "identity": "bitzzdev <bitzzdev@gmail.com> (repo-local, both repos)",
+    "remotes": "origin=GitHub, gitlab=GitLab (both repos)",
+    "sync_state": "All branches (dev, pre-prod) identical across local, origin, gitLab for both repos",
+    "changes_made": [
+      "fastfetch/devdots.txt: DEVdots ASCII banner art (▓▓ block style, 8 lines)",
+      "fastfetch config.jsonc: already references ~/.config/fastfetch/devdots.txt as logo source",
+      "install.sh: already links fastfetch/devdots.txt → ~/.config/fastfetch/devdots.txt",
+      "RULES.md: document banner file",
+      "fish/devdots-banner.txt: DEVdots ASCII art banner from ascii.rest",
+      "hypr/keybinds.lua: SUPER+ALT+M (menu), SUPER+ALT+S (config), SUPER+ALT+H (shelf)",
+      "scripts/devdots: cmd_menu() + cmd_shelf() commands",
+      "install.sh: ripdrag dependency, install_config_screen()/install_image_shelf()",
+      "environment.d/devdots.conf: exports all DEVDOTS_* defaults as env vars",
+      "GitHub release config-tui-pre-prod with config-screen and image-shelf binaries"
+    ],
+    "next_step": "Manual desktop verification by user; fix issues on dev if reported; re-promote to pre-prod after CI passes"
+  }
 }

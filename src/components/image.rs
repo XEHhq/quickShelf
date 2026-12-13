@@ -2,7 +2,7 @@
 
 use crate::component::{Component, ComponentId, EventOutcome};
 use crate::event::Event;
-use crate::image::{ImageItem, ImageManager};
+use crate::image::{ImageCapability, ImageItem, ImageManager};
 use crate::layout::{Alignment, BoxModel, Rect};
 use crate::state::AppState;
 use ratatui::style::{Color, Style};
@@ -61,22 +61,30 @@ impl Component for Image {
         // by the App and shared. Here we create a transient manager to keep the
         // component self-contained for config-driven usage.
         let mut mgr = ImageManager::new();
+        let cap = ImageManager::detect();
         if let Ok(rendered) = mgr.render(&self.item, content) {
-            // Escape sequences are emitted directly; ratatui cannot render raw
-            // OSC sequences into a buffer, so we place a placeholder widget
-            // describing the image instead.
-            let text = if rendered.sequence.contains("[ image:") {
-                rendered.sequence.clone()
+            // For Kitty / iTerm2 capable terminals, emit the escape sequence
+            // directly to stdout so the terminal renders the inline image.
+            // Ratatui's buffer cannot interpret raw OSC/Kitty sequences.
+            if cap != ImageCapability::None {
+                use std::io::Write;
+                let _ = std::io::stdout().write_all(rendered.sequence.as_bytes());
+                let _ = std::io::stdout().flush();
             } else {
-                format!(
-                    "image: {} [{}x{}]",
-                    self.item.id, content.width, content.height
-                )
-            };
-            let para = Paragraph::new(text)
-                .alignment(Alignment::Left)
-                .style(Style::default().fg(Color::Rgb(139, 148, 158)));
-            frame.render_widget(para, content);
+                // No inline image support: show a text placeholder.
+                let text = if rendered.sequence.contains("[ image:") {
+                    rendered.sequence.clone()
+                } else {
+                    format!(
+                        "image: {} [{}x{}]",
+                        self.item.id, content.width, content.height
+                    )
+                };
+                let para = Paragraph::new(text)
+                    .alignment(Alignment::Left)
+                    .style(Style::default().fg(Color::Rgb(139, 148, 158)));
+                frame.render_widget(para, content);
+            }
         }
         let _ = state;
     }
