@@ -67,8 +67,9 @@ impl Component for Input {
                 .fg(Color::Rgb(139, 148, 158))
         };
         let block = Block::default().borders(Borders::ALL).border_style(style);
-        let inner = self.box_model.inner(area);
-        frame.render_widget(block, inner);
+        let area = self.box_model.inner(area);
+        let inner = block.inner(area);
+        frame.render_widget(block, area);
         let display = if self.value.is_empty() && !self.placeholder.is_empty() {
             self.placeholder.as_str()
         } else {
@@ -81,67 +82,60 @@ impl Component for Input {
         let _ = state;
     }
     fn handle_event(&mut self, event: &Event, state: &mut AppState) -> EventOutcome {
-        match event {
-            Event::Key(key) => {
-                if !self.focused {
-                    return EventOutcome::Ignored;
-                }
-                match key.code {
-                    KeyEventCode::Char(c) => {
-                        self.value.insert(self.cursor, c);
-                        self.cursor += 1;
-                        if let Some(f) = &self.on_key_press {
-                            f(state, &self.value);
-                        }
-                        return EventOutcome::Consumed;
-                    }
-                    KeyEventCode::Backspace => {
-                        if self.cursor > 0 {
-                            self.cursor -= 1;
-                            self.value.remove(self.cursor);
-                        }
-                        if let Some(f) = &self.on_key_press {
-                            f(state, &self.value);
-                        }
-                        return EventOutcome::Consumed;
-                    }
-                    KeyEventCode::Delete => {
-                        if self.cursor < self.value.len() {
-                            self.value.remove(self.cursor);
-                        }
-                        if let Some(f) = &self.on_key_press {
-                            f(state, &self.value);
-                        }
-                        return EventOutcome::Consumed;
-                    }
-                    KeyEventCode::Left => {
-                        if self.cursor > 0 {
-                            self.cursor -= 1;
-                        }
-                        return EventOutcome::Consumed;
-                    }
-                    KeyEventCode::Right => {
-                        if self.cursor < self.value.len() {
-                            self.cursor += 1;
-                        }
-                        return EventOutcome::Consumed;
-                    }
-                    KeyEventCode::Enter => {
-                        if let Some(f) = &self.on_key_press {
-                            f(state, &self.value);
-                        }
-                        return EventOutcome::Consumed;
-                    }
-                    _ => return EventOutcome::Ignored,
-                }
-            }
-            Event::Mouse(MouseCodeEvent::Press { .. }) => {
-                self.focused = true;
-                return EventOutcome::Consumed;
-            }
-            _ => {}
+        if matches!(event, Event::Mouse(MouseCodeEvent::Press { .. })) {
+            self.focused = true;
+            return EventOutcome::Consumed;
         }
-        EventOutcome::Ignored
+        if !self.focused {
+            return EventOutcome::Ignored;
+        }
+
+        // The cursor is a byte offset. Clamp offsets set by callers to a valid
+        // boundary before editing UTF-8 text.
+        self.cursor = self.cursor.min(self.value.len());
+        while !self.value.is_char_boundary(self.cursor) {
+            self.cursor -= 1;
+        }
+        let previous = self.value[..self.cursor]
+            .char_indices()
+            .next_back()
+            .map(|(i, _)| i);
+        let next = self.value[self.cursor..].chars().next().map(char::len_utf8);
+        match event {
+            Event::Key(key) => match key.code {
+                KeyEventCode::Char(c) if !key.modifiers.ctrl && !key.modifiers.alt => {
+                    self.value.insert(self.cursor, c);
+                    self.cursor += c.len_utf8();
+                }
+                KeyEventCode::Backspace => {
+                    if let Some(start) = previous {
+                        self.value.drain(start..self.cursor);
+                        self.cursor = start;
+                    }
+                }
+                KeyEventCode::Delete => {
+                    if next.is_some() {
+                        self.value.remove(self.cursor);
+                    }
+                }
+                KeyEventCode::Left => self.cursor = previous.unwrap_or(0),
+                KeyEventCode::Right => self.cursor += next.unwrap_or(0),
+                KeyEventCode::Home => self.cursor = 0,
+                KeyEventCode::End => self.cursor = self.value.len(),
+                KeyEventCode::Enter => {}
+                _ => return EventOutcome::Ignored,
+            },
+            Event::Paste(text) => {
+                let text = text.lines().collect::<Vec<_>>().join(" ");
+                self.value.insert_str(self.cursor, &text);
+                self.cursor += text.len();
+            }
+            _ => return EventOutcome::Ignored,
+        }
+        if let Some(f) = &self.on_key_press {
+            f(state, &self.value);
+        }
+        EventOutcome::Consumed
     }
 }
 
@@ -150,5 +144,37 @@ use crate::event::MouseCodeEvent;
 impl Default for Input {
     fn default() -> Self {
         Self::new("input")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::event::{KeyCodeEvent, KeyModifiers};
+
+    #[test]
+    fn edits_and_pastes_unicode_at_character_boundaries() {
+        let mut input = Input::new("test");
+        input.focused = true;
+        let mut state = AppState::new();
+        assert_eq!(
+            input.handle_event(&Event::Paste("日本語".into()), &mut state),
+            EventOutcome::Consumed,
+        );
+        for code in [
+            KeyEventCode::Left,
+            KeyEventCode::Backspace,
+            KeyEventCode::Char('é'),
+        ] {
+            input.handle_event(
+                &Event::Key(KeyCodeEvent {
+                    code,
+                    modifiers: KeyModifiers::none(),
+                }),
+                &mut state,
+            );
+        }
+        assert_eq!(input.value(), "日é語");
+        assert_eq!(input.cursor, "日é".len());
     }
 }

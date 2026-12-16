@@ -59,6 +59,7 @@ pub mod plugin;
 pub mod renderer;
 pub mod shortcuts;
 pub mod state;
+pub mod storage;
 pub mod theme;
 
 pub mod components;

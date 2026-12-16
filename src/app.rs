@@ -120,6 +120,9 @@ impl App {
 
         // Then all components in order.
         for comp in self.components.iter_mut() {
+            if self.focus.as_ref().is_some_and(|id| *id == comp.id()) {
+                continue;
+            }
             if let EventOutcome::Consumed = comp.handle_event(event, &mut self.state) {
                 return;
             }
@@ -132,6 +135,7 @@ impl App {
     /// Render one frame.
     pub fn render_frame(&mut self) -> io::Result<()> {
         let area = self.renderer.area()?;
+        self.state.dims = area;
         let state = &self.state;
         let components = &self.components;
         let plugins = &self.plugins;
@@ -150,7 +154,7 @@ impl App {
         self.state.running = true;
         self.plugins.on_start_all(&mut self.state)?;
 
-        while self.running {
+        while self.running && self.state.running {
             self.render_frame()?;
 
             if let Some(event) = self.renderer.poll_event()? {
