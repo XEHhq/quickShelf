@@ -145,6 +145,9 @@ impl App {
             }
             let _ = plugins.on_render_all(frame, area, state);
         })?;
+        for component in &mut self.components {
+            component.after_render(area, &mut self.state);
+        }
         Ok(())
     }
 

@@ -48,6 +48,9 @@ pub trait Component: Send + Sync {
     /// Render the component into the given frame area based on current state.
     fn render(&self, frame: &mut Frame<'_>, area: Rect, state: &AppState);
 
+    /// Draw terminal-specific overlays after the frame has been flushed.
+    fn after_render(&mut self, _area: Rect, _state: &mut AppState) {}
+
     /// Handle an input event. Return `Consumed` to stop propagation.
     fn handle_event(&mut self, event: &Event, state: &mut AppState) -> EventOutcome;
 
