@@ -111,7 +111,9 @@ jobs:
           echo "$PWD" >> "$GITHUB_PATH"
       - name: Stage QuickShelf OCI asset
         if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.repository_owner == 'XEHhq'
-        run: cp dist/quick-shelf-x86_64 dist/quick-shelf-x86_64-unknown-linux-gnu
+        run: |
+          cp dist/quick-shelf-x86_64 dist/quick-shelf-x86_64-unknown-linux-gnu
+          cp LICENSE dist/LICENSE
       - name: Publish quickshelf to GitHub Packages
         if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.repository_owner == 'XEHhq'
         working-directory: dist
@@ -120,7 +122,7 @@ jobs:
         run: |
           package=ghcr.io/xehhq/quickshelf-dist
           reference="$package:sha-$GITHUB_SHA"
-          assets=(quick-shelf-x86_64-unknown-linux-gnu)
+          assets=(quick-shelf-x86_64-unknown-linux-gnu LICENSE)
           total=$(stat -c %s "${assets[@]}" | awk '{ sum += $1 } END { print sum }')
           test "$total" -le 134217728
           printf '%s' "$GHCR_TOKEN" | oras login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
