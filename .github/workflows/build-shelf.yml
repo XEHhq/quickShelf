@@ -62,6 +62,9 @@ jobs:
       - name: Build release binary
         run: cargo build --release --verbose
 
+      - name: Smoke test the release binary
+        run: python3 tests/shell-smoke.py target/release/quick-shelf
+
       - name: Package artifacts
         run: |
           mkdir -p dist
