@@ -86,3 +86,10 @@ GitLab is used exclusively for source-code synchronization (mirror).
 ## License
 
 See `LICENSE`.
+
+## QuickShelf binaries
+
+The QuickShelf repository publishes the x86-64 Linux runtime to
+`ghcr.io/xehhq/quickshelf-dist`. Use `channel-dev` for the current development
+build or `sha-<commit>` for a specific build. QuickShelf GitHub Releases also
+provides the executable and its SHA-256 checksum.

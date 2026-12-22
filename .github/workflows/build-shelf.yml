@@ -22,8 +22,13 @@ on:
       - published
   workflow_dispatch:
 
+concurrency:
+  group: quickshelf-publish-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
+  packages: write
 
 jobs:
   build:
@@ -71,6 +76,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: quick-shelf-linux-x86_64
+          retention-days: 14
           path: dist/*
           if-no-files-found: error
 
@@ -92,3 +98,39 @@ jobs:
             dist/quick-shelf-x86_64-unknown-linux-gnu.tar.gz.sha256
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.repository_owner == 'XEHhq'
+        uses: oras-project/setup-oras@22ce207df3b08e061f537344349aac6ae1d214f6
+        with:
+          version: 1.3.0
+      - name: Stage QuickShelf OCI asset
+        if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.repository_owner == 'XEHhq'
+        run: cp dist/quick-shelf-x86_64 dist/quick-shelf-x86_64-unknown-linux-gnu
+      - name: Publish quickshelf to GitHub Packages
+        if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.repository_owner == 'XEHhq'
+        working-directory: dist
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          package=ghcr.io/xehhq/quickshelf-dist
+          reference="$package:sha-$GITHUB_SHA"
+          assets=(quick-shelf-x86_64-unknown-linux-gnu)
+          total=$(stat -c %s "${assets[@]}" | awk '{ sum += $1 } END { print sum }')
+          test "$total" -le 134217728
+          printf '%s' "$GHCR_TOKEN" | oras login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if ! digest=$(oras resolve "$reference" 2>&1); then
+            case "${digest,,}" in
+              *"not found"*|*manifest_unknown*|*name_unknown*|*"token?"*"403 forbidden"*) ;;
+              *) printf '%s\n' "Could not resolve the package revision." >&2; exit 1 ;;
+            esac
+            layers=()
+            for asset in "${assets[@]}"; do layers+=("$asset:application/octet-stream"); done
+            oras push "$reference" \
+              --annotation "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+              --annotation "org.opencontainers.image.revision=$GITHUB_SHA" "${layers[@]}"
+            digest=$(oras resolve "$reference")
+          fi
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          if [ "$(git ls-remote "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_REF" | cut -f1)" = "$GITHUB_SHA" ]; then
+            oras tag "$package@$digest" "channel-$GITHUB_REF_NAME"
+          fi
