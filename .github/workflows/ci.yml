@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_dispatch:
   push:
     branches: [dev, pre-prod, prod]
   pull_request:
@@ -109,3 +110,32 @@ jobs:
       - uses: actions/checkout@v4
       - run: echo "QuickShelf CI report complete"
 
+
+
+  promote-pre-prod:
+    name: Promote tested commit to pre-prod
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.repository_owner == 'XEHhq'
+    needs: [fmt, lint, security-scan, debug-build, release-build, unit-tests, cross-repo-devdots]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    concurrency:
+      group: promote-pre-prod
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fast-forward pre-prod and run its checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          build=$(gh run list --workflow build-shelf.yml --commit "$GITHUB_SHA" --event push --json databaseId --jq '.[0].databaseId')
+          test -n "$build"
+          gh run watch "$build" --exit-status
+          git fetch origin dev
+          if [ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]; then
+            echo "A newer dev commit is available."
+            exit 0
+          fi
+          git push origin "$GITHUB_SHA:refs/heads/pre-prod"
+          gh workflow run ci.yml --ref pre-prod
