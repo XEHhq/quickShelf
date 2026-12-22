@@ -94,6 +94,8 @@ pub struct KeyModifiers {
     pub shift: bool,
     pub ctrl: bool,
     pub alt: bool,
+    #[serde(default)]
+    pub super_key: bool,
 }
 
 impl KeyModifiers {
@@ -288,6 +290,7 @@ impl From<crossterm::event::KeyModifiers> for KeyModifiers {
             shift: m.contains(crossterm::event::KeyModifiers::SHIFT),
             ctrl: m.contains(crossterm::event::KeyModifiers::CONTROL),
             alt: m.contains(crossterm::event::KeyModifiers::ALT),
+            super_key: m.contains(crossterm::event::KeyModifiers::SUPER),
         }
     }
 }
@@ -303,6 +306,9 @@ impl From<KeyModifiers> for crossterm::event::KeyModifiers {
         }
         if m.alt {
             m_ |= crossterm::event::KeyModifiers::ALT;
+        }
+        if m.super_key {
+            m_ |= crossterm::event::KeyModifiers::SUPER;
         }
         m_
     }

@@ -103,7 +103,9 @@ impl Component for Input {
         let next = self.value[self.cursor..].chars().next().map(char::len_utf8);
         match event {
             Event::Key(key) => match key.code {
-                KeyEventCode::Char(c) if !key.modifiers.ctrl && !key.modifiers.alt => {
+                KeyEventCode::Char(c)
+                    if !key.modifiers.ctrl && !key.modifiers.alt && !key.modifiers.super_key =>
+                {
                     self.value.insert(self.cursor, c);
                     self.cursor += c.len_utf8();
                 }

@@ -9,7 +9,8 @@ use crate::layout::Rect;
 use crossterm::{
     event::{
         self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
-        KeyEventKind,
+        KeyEventKind, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags,
+        PushKeyboardEnhancementFlags,
     },
     terminal::{self, EnterAlternateScreen, LeaveAlternateScreen},
     ExecutableCommand,
@@ -24,6 +25,7 @@ pub type TerminalBackend = CrosstermBackend<Stdout>;
 pub struct Renderer {
     terminal: Terminal<TerminalBackend>,
     entered: bool,
+    enhanced_keyboard: bool,
 }
 
 impl Renderer {
@@ -33,6 +35,7 @@ impl Renderer {
         Ok(Self {
             terminal,
             entered: false,
+            enhanced_keyboard: false,
         })
     }
 
@@ -43,11 +46,28 @@ impl Renderer {
         self.terminal.backend_mut().execute(EnableBracketedPaste)?;
         self.terminal.hide_cursor()?;
         self.entered = true;
+        // Kitty reports the Super modifier only with the enhanced protocol.
+        if std::env::var_os("KITTY_WINDOW_ID").is_some() && std::env::var_os("TMUX").is_none() {
+            self.enhanced_keyboard = self
+                .terminal
+                .backend_mut()
+                .execute(PushKeyboardEnhancementFlags(
+                    KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES,
+                ))
+                .is_ok();
+        }
         Ok(())
     }
 
     pub fn exit(&mut self) -> io::Result<()> {
         if self.entered {
+            if self.enhanced_keyboard {
+                let _ = self
+                    .terminal
+                    .backend_mut()
+                    .execute(PopKeyboardEnhancementFlags);
+                self.enhanced_keyboard = false;
+            }
             let _ = self.terminal.backend_mut().execute(LeaveAlternateScreen);
             let _ = self.terminal.backend_mut().execute(DisableMouseCapture);
             let _ = self.terminal.backend_mut().execute(DisableBracketedPaste);
