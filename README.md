@@ -73,6 +73,31 @@ fn main() -> std::io::Result<()> {
 }
 ```
 
+## Window sizing
+
+QuickShelf defaults to **Solid** mode, which keeps the terminal's size.
+A **Flexible** app can fit its width, height, or both. On a dedicated Kitty
+window, set `QUICKSHELF_WINDOW_MODE=flexible` and expose that window's private
+socket through `QUICKSHELF_RESIZE_SOCKET`. The controller targets its own
+`KITTY_WINDOW_ID`. The legacy `QUICKSHELF_FLEXIBLE=true` flag also works when the
+explicit mode is unset. Inline sessions keep their current dimensions.
+
+In the component's `after_render` hook, fit the measured content size in
+terminal cells, including padding and headers. For a fixed-width window with
+content-driven height, for example:
+
+```rust
+use quickshelf::window::{FitAxis, FlexibleWindow};
+
+if let Some(mut window) = FlexibleWindow::from_env() {
+    window.fit((0, 14), FitAxis::Fixed, FitAxis::Content { min: 8, max: 30 });
+}
+```
+
+Store the controller on the component so it can coalesce resize requests
+between frames. Use `FitAxis::Content` on either axis and `FitAxis::Fixed` on an
+axis that should keep its current size.
+
 ## CI/CD
 
 GitHub Actions runs on `dev`: format, lint, static analysis, security scan,
