@@ -1,5 +1,6 @@
 //! Solid windows keep their host size. Flexible windows fit the axes an app assigns.
 
+use crate::layout::MainContent;
 use std::{
     process::{Child, Command, Stdio},
     time::{Duration, Instant},
@@ -82,6 +83,10 @@ impl FlexibleWindow {
     /// Fit one or both axes to the measured content, in terminal cells.
     /// Call after rendering, passing the desired size before viewport clipping.
     pub fn fit(&mut self, content: (u16, u16), width: FitAxis, height: FitAxis) {
+        self.request((width.cells(content.0), height.cells(content.1)));
+    }
+
+    fn request(&mut self, size: SizeRequest) {
         if let Some((child, size)) = &mut self.pending {
             match child.try_wait() {
                 Ok(None) => return,
@@ -90,7 +95,6 @@ impl FlexibleWindow {
             }
             self.pending = None;
         }
-        let size = (width.cells(content.0), height.cells(content.1));
         if size == (None, None)
             || self.applied == Some(size)
             || self.retry_after.is_some_and(|until| Instant::now() < until)
@@ -131,6 +135,18 @@ impl FlexibleWindow {
         }
     }
 
+    /// Fit to the intrinsic main content. Axis bounds apply to the content,
+    /// then the frame, controls and padding are reserved separately.
+    pub fn fit_main_content(
+        &mut self,
+        content: (u16, u16),
+        layout: MainContent,
+        width: FitAxis,
+        height: FitAxis,
+    ) {
+        self.request(main_content_request(content, layout, width, height));
+    }
+
     /// Fit only the height of the window.
     pub fn fit_rows(&mut self, content_rows: u16, min: u16, max: u16) {
         self.fit(
@@ -139,6 +155,23 @@ impl FlexibleWindow {
             FitAxis::Content { min, max },
         );
     }
+}
+
+fn main_content_request(
+    content: (u16, u16),
+    layout: MainContent,
+    width: FitAxis,
+    height: FitAxis,
+) -> SizeRequest {
+    let (columns, rows) = layout.overhead();
+    (
+        width
+            .cells(content.0)
+            .map(|size| size.saturating_add(columns)),
+        height
+            .cells(content.1)
+            .map(|size| size.saturating_add(rows)),
+    )
 }
 
 impl Drop for FlexibleWindow {
@@ -152,7 +185,32 @@ impl Drop for FlexibleWindow {
 
 #[cfg(test)]
 mod tests {
-    use super::FitAxis;
+    use super::{main_content_request, FitAxis, MainContent};
+    use crate::layout::Margin;
+
+    #[test]
+    fn adds_chrome_only_after_measuring_each_flexible_axis() {
+        let layout = MainContent {
+            margin: Margin::new(2, 1),
+            padding: Margin::new(3, 1),
+            border: 1,
+            header_rows: 3,
+            footer_rows: 1,
+        };
+        let fit = FitAxis::Content { min: 1, max: 24 };
+        assert_eq!(
+            main_content_request((70, 5), layout, FitAxis::Fixed, fit),
+            (None, Some(15))
+        );
+        assert_eq!(
+            main_content_request((3, 90), layout, fit, FitAxis::Fixed),
+            (Some(15), None)
+        );
+        assert_eq!(
+            main_content_request((0, 90), layout, fit, fit),
+            (Some(13), Some(34))
+        );
+    }
 
     #[test]
     fn resolves_fixed_and_content_axes_independently() {

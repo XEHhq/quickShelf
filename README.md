@@ -82,21 +82,35 @@ socket through `QUICKSHELF_RESIZE_SOCKET`. The controller targets its own
 `KITTY_WINDOW_ID`. The legacy `QUICKSHELF_FLEXIBLE=true` flag also works when the
 explicit mode is unset. Inline sessions keep their current dimensions.
 
-In the component's `after_render` hook, fit the measured content size in
-terminal cells, including padding and headers. For a fixed-width window with
-content-driven height, for example:
+Use `layout::MainContent` to split a component into the frame, header, main
+content and footer. Draw the border and title in `areas.frame` and the
+content component or div in `areas.main_content`. The margin stays outside
+the border, and the padding stays inside it.
+
+In `after_render`, pass the intrinsic size of the main content before viewport
+clipping. The window controller reserves the surrounding space separately.
+For example, a list launcher with a fixed width can use:
 
 ```rust
-use quickshelf::window::{FitAxis, FlexibleWindow};
+use quickshelf::{
+    layout::{MainContent, Margin},
+    window::{FitAxis, FlexibleWindow},
+};
 
+let layout = MainContent {
+    margin: Margin::new(2, 1),
+    padding: Margin::new(2, 1),
+    border: 1,
+    header_rows: 3,
+    footer_rows: 1,
+};
 if let Some(mut window) = FlexibleWindow::from_env() {
-    window.fit((0, 14), FitAxis::Fixed, FitAxis::Content { min: 8, max: 30 });
+    window.fit_main_content((0, 14), layout, FitAxis::Fixed, FitAxis::Content { min: 1, max: 24 });
 }
 ```
 
-Store the controller on the component so it can coalesce resize requests
-between frames. Use `FitAxis::Content` on either axis and `FitAxis::Fixed` on an
-axis that should keep its current size.
+Store the controller on the component to coalesce resize requests.
+Use `FitAxis::Content` on each axis that should follow the content.
 
 ## CI/CD
 
