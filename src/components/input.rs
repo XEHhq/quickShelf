@@ -4,7 +4,7 @@ use crate::component::{Component, ComponentId, EventOutcome};
 use crate::event::{Event, KeyEventCode};
 use crate::layout::{Alignment, BoxModel, Rect};
 use crate::state::AppState;
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::{Modifier, Style};
 use ratatui::widgets::{Block, Borders, Paragraph};
 use ratatui::Frame;
 
@@ -55,31 +55,25 @@ impl Component for Input {
     fn wants_focus(&self) -> bool {
         true
     }
-    fn render(&self, frame: &mut Frame<'_>, area: Rect, state: &AppState) {
-        let style = if self.focused {
-            Style::default()
-                .bg(Color::Rgb(48, 54, 61))
-                .fg(Color::Rgb(201, 209, 217))
-                .add_modifier(Modifier::BOLD)
+    fn render(&self, frame: &mut Frame<'_>, area: Rect, _: &AppState) {
+        let border = if self.focused {
+            Modifier::BOLD
         } else {
-            Style::default()
-                .bg(Color::Rgb(33, 38, 45))
-                .fg(Color::Rgb(139, 148, 158))
+            Modifier::DIM
         };
-        let block = Block::default().borders(Borders::ALL).border_style(style);
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::default().add_modifier(border));
         let area = self.box_model.inner(area);
         let inner = block.inner(area);
         frame.render_widget(block, area);
-        let display = if self.value.is_empty() && !self.placeholder.is_empty() {
-            self.placeholder.as_str()
+        let text = if self.value.is_empty() {
+            Paragraph::new(self.placeholder.as_str())
+                .style(Style::default().add_modifier(Modifier::DIM))
         } else {
-            self.value.as_str()
+            Paragraph::new(self.value.as_str())
         };
-        let text = Paragraph::new(display)
-            .style(style)
-            .alignment(Alignment::Left);
-        frame.render_widget(text, inner);
-        let _ = state;
+        frame.render_widget(text.alignment(Alignment::Left), inner);
     }
     fn handle_event(&mut self, event: &Event, state: &mut AppState) -> EventOutcome {
         if matches!(event, Event::Mouse(MouseCodeEvent::Press { .. })) {
